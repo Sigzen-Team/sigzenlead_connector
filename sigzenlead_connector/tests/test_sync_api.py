@@ -243,6 +243,33 @@ class TestUpsertLeadGraphAtomicity(ConnectorAPITestCase):
 		# Not "done": the next identical push must try the address again, not answer "unchanged".
 		self.assertEqual(frappe.db.get_value("Connector Lead Link", response["link"], "payload_hash"), "")
 
+	def test_a_refused_address_does_not_come_back_as_a_pincode_only_address(self):
+		"""On a site that has dropped Lead.custom_pincode (every fresh install) the pincode the
+		address block carries was also deferred, and settling it after the Address was rolled back
+		created a second, pincode-only "(Scanned)" Address: the Lead ended up with an Address
+		nobody sent, named in the response next to "skipped: address"."""
+		from unittest import mock
+
+		class NoLegacyPincode:
+			def has_field(self, fieldname):
+				return fieldname != "custom_pincode"
+
+		graph = {"lead": {"custom_pincode": "380015"}, "address": {"pincode": "380015", "city": "x"}}
+		with mock.patch.object(frappe, "get_meta", return_value=NoLegacyPincode()):
+			self.assertEqual(sync._route_dropped_lead_fields(graph), {})
+		self.assertNotIn("custom_pincode", graph["lead"])
+
+		# A pincode that DIFFERS from the block's is a second value and keeps its own Address.
+		graph = {"lead": {"custom_pincode": "110001"}, "address": {"pincode": "380015", "city": "x"}}
+		with mock.patch.object(frappe, "get_meta", return_value=NoLegacyPincode()):
+			self.assertEqual(sync._route_dropped_lead_fields(graph), {"custom_pincode": "110001"})
+
+		before = _counts()
+		response = sync.upsert_lead_graph(payload(address={"country": "Republic of Nowhere"}))
+		self.assertEqual(response["skipped"], ["address"])
+		self.assertIsNone(response["address"])
+		self.assertEqual(_counts()["Address"], before["Address"])
+
 	def test_a_failed_address_insert_keeps_the_lead(self):
 		"""The same proof with the failure forced at the insert itself, so it holds even for
 		an Address that fails for a reason validation cannot foresee (a database error, a
