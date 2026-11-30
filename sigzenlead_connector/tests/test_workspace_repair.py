@@ -21,27 +21,33 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from sigzenlead_connector import install
-from sigzenlead_connector.brand_rename import has_app_desktop
+from sigzenlead_connector.brand_rename import has_app_desktop, has_module_sidebars
 from sigzenlead_connector.compat import frappe_desk_mount
+
+
+# Frappe 16.60 moved sidebars from `Workspace Sidebar` (now a read-only archive) to the per-module
+# `Sidebar`; the repairs and these tests follow whichever store this Frappe uses.
+SIDEBAR_DT = "Sidebar" if has_module_sidebars() else "Workspace Sidebar"
+SIDEBAR_ITEM_DT = f"{SIDEBAR_DT} Item"
 
 
 class TestWorkspaceRepair(IntegrationTestCase):
 	def test_stale_sidebar_label_is_repaired(self):
-		if not frappe.db.exists("Workspace Sidebar", install.SIDEBAR):
+		if not frappe.db.exists(SIDEBAR_DT, install.SIDEBAR):
 			self.skipTest("connector sidebar not present on this site")
 
 		row = frappe.db.get_value(
-			"Workspace Sidebar Item",
+			SIDEBAR_ITEM_DT,
 			{"parent": install.SIDEBAR, "link_to": install.WORKSPACE},
 			"name",
 		)
 		if not row:
 			self.skipTest("no sidebar entry points at the connector workspace")
 
-		original = frappe.db.get_value("Workspace Sidebar Item", row, "label")
+		original = frappe.db.get_value(SIDEBAR_ITEM_DT, row, "label")
 		self.addCleanup(
 			frappe.db.set_value,
-			"Workspace Sidebar Item",
+			SIDEBAR_ITEM_DT,
 			row,
 			"label",
 			original,
@@ -49,7 +55,7 @@ class TestWorkspaceRepair(IntegrationTestCase):
 		)
 
 		frappe.db.set_value(
-			"Workspace Sidebar Item",
+			SIDEBAR_ITEM_DT,
 			row,
 			"label",
 			install.LEGACY_WORKSPACES[-1],
@@ -57,7 +63,7 @@ class TestWorkspaceRepair(IntegrationTestCase):
 		)
 		self.assertEqual(install.repair_legacy_sidebar_labels(), 1)
 		self.assertNotEqual(
-			frappe.db.get_value("Workspace Sidebar Item", row, "label"),
+			frappe.db.get_value(SIDEBAR_ITEM_DT, row, "label"),
 			install.LEGACY_WORKSPACES[-1],
 		)
 
@@ -69,9 +75,9 @@ class TestWorkspaceRepair(IntegrationTestCase):
 		def entry(label, link_to):
 			row = frappe.get_doc(
 				{
-					"doctype": "Workspace Sidebar Item",
+					"doctype": SIDEBAR_ITEM_DT,
 					"parent": install.SIDEBAR,
-					"parenttype": "Workspace Sidebar",
+					"parenttype": SIDEBAR_DT,
 					"parentfield": "items",
 					"type": "Link",
 					"link_type": "DocType",
@@ -81,16 +87,16 @@ class TestWorkspaceRepair(IntegrationTestCase):
 				}
 			)
 			row.db_insert()
-			self.addCleanup(frappe.db.delete, "Workspace Sidebar Item", {"name": row.name})
+			self.addCleanup(frappe.db.delete, SIDEBAR_ITEM_DT, {"name": row.name})
 			return row.name
 
 		stale = entry("VC Connector Settings", "Connector Settings")
 		own = entry("Received Leads", "Connector Lead Link")
 
 		self.assertGreaterEqual(install.repair_legacy_doctype_sidebar_labels(), 1)
-		self.assertEqual(frappe.db.get_value("Workspace Sidebar Item", stale, "label"), "Connector Settings")
+		self.assertEqual(frappe.db.get_value(SIDEBAR_ITEM_DT, stale, "label"), "Connector Settings")
 		# A label the client chose is not an old DocType name and stays.
-		self.assertEqual(frappe.db.get_value("Workspace Sidebar Item", own, "label"), "Received Leads")
+		self.assertEqual(frappe.db.get_value(SIDEBAR_ITEM_DT, own, "label"), "Received Leads")
 		# Idempotent: a second run finds nothing.
 		self.assertEqual(install.repair_legacy_doctype_sidebar_labels(), 0)
 
@@ -186,7 +192,7 @@ class TestWorkspaceRepair(IntegrationTestCase):
 
 	def test_app_tile_never_routes_externally_when_a_sidebar_exists(self):
 		"""`External` is the one link_type that forces target="_blank"."""
-		if not frappe.db.exists("Workspace Sidebar", install.SIDEBAR):
+		if not frappe.db.exists(SIDEBAR_DT, install.SIDEBAR):
 			self.skipTest("connector sidebar not present on this site")
 
 		icon = frappe.db.get_value(
@@ -198,7 +204,7 @@ class TestWorkspaceRepair(IntegrationTestCase):
 		if not icon:
 			self.skipTest("no app tile on this site")
 		self.assertNotEqual(icon.link_type, "External")
-		self.assertTrue(frappe.db.exists("Workspace Sidebar", icon.link_to))
+		self.assertTrue(frappe.db.exists(SIDEBAR_DT, icon.link_to))
 
 
 class TestBrandRename(IntegrationTestCase):

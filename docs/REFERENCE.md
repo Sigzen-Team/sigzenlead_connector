@@ -45,8 +45,8 @@ and for the one other field that is currently inert.
 
 | | |
 | --- | --- |
-| Frappe | **15** (verified on 15.126.1) and **16** (verified on 16.25.0 and 16.26.3) |
-| ERPNext | **15** (verified on 15.125.0) and **16** (verified on 16.26.2 and 16.27.0) — required; installation is refused without it |
+| Frappe | **15** (verified on 15.126.1) and **16** (verified on 16.25.0, 16.26.3 and 16.60.2) |
+| ERPNext | **15** (verified on 15.125.0) and **16** (verified on 16.26.2, 16.27.0 and 16.60.0) — required; installation is refused without it |
 | Python | 3.10+ (`requires-python` in `pyproject.toml`) |
 | Database | Verified on **MariaDB 10.11** and on **SQLite** (SQLite needs Frappe 16) |
 

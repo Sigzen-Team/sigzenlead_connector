@@ -974,9 +974,19 @@ def _route_dropped_lead_fields(graph):
 	block = graph.get("address") or {}
 	if pincode and block and any((value or "") for value in block.values()):
 		# An Address is being written anyway; the pincode belongs on it, not on a second one.
-		if not (block.get("pincode") or "").strip():
+		block_pincode = (block.get("pincode") or "").strip()
+		if not block_pincode:
 			block["pincode"] = pincode
 			graph["address"] = block
+			deferred.pop("custom_pincode")
+		elif block_pincode == pincode:
+			# The very same pincode, mirrored onto the Lead from the address block (see
+			# _normalise_graph): the Address writes it, so it is not a second value to settle. Left
+			# in `deferred`, it made an Address the client REFUSED come back as a pincode-only
+			# "(Scanned)" Address once the real one was rolled back -- the Lead then carried an
+			# Address nobody sent, and the response named it while also listing "address" as
+			# skipped. Only a site that has dropped Lead.custom_pincode (every fresh install)
+			# gets here; a pincode that DIFFERS from the block's still goes to its own Address.
 			deferred.pop("custom_pincode")
 
 	return deferred

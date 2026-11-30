@@ -180,11 +180,14 @@ def repair_desk():
 
 	Every step is idempotent and runs in its own savepoint; nothing here commits.
 	"""
-	from sigzenlead_connector.brand_rename import has_app_desktop
+	from sigzenlead_connector.brand_rename import has_app_desktop, has_sidebar_store
 
 	# The sidebar, tile, icon and saved-layout steps are the Frappe 16 desk (app tiles);
 	# Frappe 15 shows the workspace in its sidebar from the Workspace row alone.
 	app_desktop = has_app_desktop()
+	# Frappe 16.60+ keeps the sidebar in the `Sidebar` doctype, which the app ships as a file
+	# (sigzenlead_connector/sidebar/), and the old Workspace Sidebar store is a read-only archive.
+	archive_store = has_sidebar_store()
 	path = workspace_json_path()
 	changed = bool(_in_savepoint(_rename_legacy_workspace))
 	if app_desktop:
@@ -215,6 +218,8 @@ def repair_desk():
 		_ensure_sidebar_placeholder,
 		_add_icon_to_saved_layouts,
 	):
+		if not archive_store and step in (_ensure_sidebar, _ensure_sidebar_placeholder):
+			continue
 		if not app_desktop and step not in (
 			_sync_workspace_roles,
 			_sync_workspace_label,
@@ -696,14 +701,23 @@ def workspace_is_on_the_desk():
 	)
 
 
+def _sidebar_ready():
+	"""Whether the sidebar the app tile opens exists, in whichever store this Frappe uses."""
+	from sigzenlead_connector.brand_rename import has_module_sidebars
+
+	return bool(frappe.db.exists("Sidebar" if has_module_sidebars() else "Workspace Sidebar", SIDEBAR))
+
+
 def _ensure_sidebar():
-	"""The Workspace Sidebar the tile opens, with the workspace as its FIRST link.
+	"""The Workspace Sidebar the tile opens (Frappe 16 before 16.60 only), with the workspace as its FIRST link.
 
 	desktop.js sends a "Workspace Sidebar" tile to the sidebar's first Link entry, so the
 	entry for the workspace is put at the top when a client's sidebar lacks it; the rest of
 	the client's entries are kept.
 	"""
-	if not frappe.db.exists("Workspace", WORKSPACE):
+	from sigzenlead_connector.brand_rename import has_sidebar_store
+
+	if not has_sidebar_store() or not frappe.db.exists("Workspace", WORKSPACE):
 		return False
 
 	if not frappe.db.exists("Workspace Sidebar", SIDEBAR):
@@ -769,7 +783,7 @@ def _ensure_desktop_icon():
 	tile already opens the workspace. The app ships it (desktop_icon/sigzenlead_connector.json);
 	this repairs a site where it went missing or was changed.
 	"""
-	if not frappe.db.exists("Workspace Sidebar", SIDEBAR):
+	if not _sidebar_ready():
 		return False
 
 	row = frappe.db.get_value(
@@ -822,7 +836,7 @@ def _ensure_app_icon():
 	if not entries:
 		return False
 	entry = entries[0]
-	sidebar_ready = bool(frappe.db.exists("Workspace Sidebar", SIDEBAR))
+	sidebar_ready = _sidebar_ready()
 	link = (
 		{"link_type": "Workspace Sidebar", "link_to": SIDEBAR, "link": ""}
 		if sidebar_ready
@@ -882,6 +896,9 @@ def _ensure_app_icon():
 def _ensure_sidebar_placeholder():
 	"""An EMPTY Workspace Sidebar under the workspace's name, so that nothing else takes it.
 
+	Frappe 16 before 16.60 only: the archive that replaced that store takes no writes, and there
+	the shipped Sidebar is the module's own, so nothing generates a competitor.
+
 	The workspace and the module share the name "SigzenLead Connector", and frappe fills a
 	missing sidebar of that name twice over: boot's auto_generate_sidebar_from_module builds one
 	for every module without a sidebar, and create_workspace_sidebar_for_workspaces (after every
@@ -897,7 +914,9 @@ def _ensure_sidebar_placeholder():
 	shortcuts) is emptied; one a client edited is left alone. Plain writes: the controller
 	exports and deletes files in developer_mode.
 	"""
-	if WORKSPACE == SIDEBAR or not frappe.db.exists("Workspace Sidebar", SIDEBAR):
+	from sigzenlead_connector.brand_rename import has_sidebar_store
+
+	if not has_sidebar_store() or WORKSPACE == SIDEBAR or not frappe.db.exists("Workspace Sidebar", SIDEBAR):
 		return False
 
 	row = frappe.db.get_value("Workspace Sidebar", WORKSPACE, ["name", "for_user", "standard"], as_dict=True)
@@ -1030,10 +1049,10 @@ def _sync_workspace_label(path):
 
 	# The SIDEBAR's header reads its own copy: `Workspace Sidebar` is its own doctype, created
 	# once and never revisited. Frappe 16 only.
-	from sigzenlead_connector.brand_rename import has_app_desktop
+	from sigzenlead_connector.brand_rename import has_sidebar_store
 
 	if (
-		has_app_desktop()
+		has_sidebar_store()
 		and frappe.db.exists("Workspace Sidebar", SIDEBAR)
 		and frappe.db.get_value("Workspace Sidebar", SIDEBAR, "title") != SIDEBAR
 	):
@@ -1150,6 +1169,12 @@ def _rename_legacy_workspace():
 	return renamed
 
 
+def _sidebar_item_doctype():
+	from sigzenlead_connector.brand_rename import sidebar_item_doctype
+
+	return sidebar_item_doctype()
+
+
 def repair_legacy_sidebar_labels():
 	"""Sidebar entries that still SAY an old workspace name are called "Home".
 
@@ -1162,13 +1187,14 @@ def repair_legacy_sidebar_labels():
 	so that is the name used here too. Idempotent, and deliberately NOT gated on the rename
 	having just happened: clients renamed by an earlier release still carry the stale label.
 	"""
+	item_doctype = _sidebar_item_doctype()
 	stale = frappe.get_all(
-		"Workspace Sidebar Item",
+		item_doctype,
 		filters={"label": ("in", LEGACY_WORKSPACES), "link_to": WORKSPACE},
 		pluck="name",
 	)
 	for name in stale:
-		frappe.db.set_value("Workspace Sidebar Item", name, "label", "Home", update_modified=False)
+		frappe.db.set_value(item_doctype, name, "label", "Home", update_modified=False)
 	if stale:
 		frappe.clear_cache()
 	return len(stale)
@@ -1184,14 +1210,15 @@ def repair_legacy_doctype_sidebar_labels():
 	client chose ("Received Leads") is left alone. Idempotent.
 	"""
 	changed = 0
+	item_doctype = _sidebar_item_doctype()
 	for legacy, new in LEGACY_DOCTYPES.items():
 		stale = frappe.get_all(
-			"Workspace Sidebar Item",
+			item_doctype,
 			filters={"label": legacy, "link_type": "DocType", "link_to": ("in", [legacy, new])},
 			pluck="name",
 		)
 		for name in stale:
-			frappe.db.set_value("Workspace Sidebar Item", name, "label", new, update_modified=False)
+			frappe.db.set_value(item_doctype, name, "label", new, update_modified=False)
 		changed += len(stale)
 	if changed:
 		frappe.clear_cache()

@@ -11,7 +11,7 @@ breaking change for every central site in the field and gets its own major relea
 
 | App version | Protocol | Frappe | ERPNext |
 | --- | --- | --- | --- |
-| Unreleased | `vc-connector/1` | 15 and 16 (refused on < 15) | 15 and 16 |
+| Unreleased | `vc-connector/1` | 15 and 16 (refused on < 15; 16 verified on 16.60.2) | 15 and 16 (16 verified on 16.60.0) |
 | 1.1.1 | `vc-connector/1` | 16 (refused on < 16) | 16 |
 | 1.1.0 | `vc-connector/1` | 16 (refused on < 16) | 16 |
 | 1.0.0 | `vc-connector/1` | 16 (verified on 16.25.0 and 16.26.3) | 16 (verified on 16.26.2 and 16.27.0) |
@@ -21,6 +21,21 @@ breaking change for every central site in the field and gets its own major relea
 ## [Unreleased]
 
 ### Changed
+
+- **Frappe 16.60 / ERPNext 16.60 navigation.** Frappe 16.60 replaced the Workspace Sidebar store
+  with the per-module `Sidebar` doctype and left `Workspace Sidebar` as a read-only archive. The
+  app now ships its curated sidebar as a `Sidebar` file
+  (`sigzenlead_connector/sigzenlead_connector/sidebar/`; named "SigzenLead - Connector" like the
+  tile, so a site already converted from the archive updates the same row), and the install /
+  migrate / rename repairs write the archive only on a Frappe that has no `Sidebar` doctype yet.
+  Older Frappe 16 and Frappe 15 take the previous code path unchanged.
+
+### Fixed
+
+- **A refused Address no longer comes back as a pincode-only Address.** On a site without
+  `Lead.custom_pincode` (every fresh install) the pincode the address block carried was also
+  settled separately, so when the Address was rejected and rolled back the Lead received a second
+  "(Scanned)" Address nobody sent, while the response also said `skipped: ["address"]`.
 
 - **Frappe/ERPNext 15 supported again, next to 16.** One code path, feature-detected:
   - Lead: `extend_doctype_class` on Frappe 16 (unchanged); on Frappe 15, which has no such
