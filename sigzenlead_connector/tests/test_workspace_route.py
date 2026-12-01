@@ -8,7 +8,7 @@ slug only turns spaces into hyphens, so the URL read /desk/ai-snaplead---connect
 named "SigzenLead Connector" while the tile, the sidebar and the heading keep reading
 "SigzenLead - Connector". These tests put a site back in the old shape -- with the names it
 had on release 1.0.0 as well -- and check that the migrate repair brings all four stores across
-(Workspace, Workspace Sidebar, the app's Desktop Icon and the workspace's Link icon), that a
+(Workspace, Sidebar / Workspace Sidebar, the app's Desktop Icon and the workspace's Link icon), that a
 second run changes nothing, and that the old URLs redirect.
 
 Nothing here commits: the steps are called directly (brand_rename.execute and
@@ -27,6 +27,11 @@ from werkzeug.wrappers import Request
 from sigzenlead_connector import brand_rename, install
 from sigzenlead_connector.utils import renamed_routes
 
+# Frappe 16.60 moved sidebars from `Workspace Sidebar` (now a read-only archive) to the per-module
+# `Sidebar`; these follow whichever store this Frappe uses.
+SIDEBAR_DT = "Sidebar" if brand_rename.has_module_sidebars() else "Workspace Sidebar"
+SIDEBAR_ITEM_DT = f"{SIDEBAR_DT} Item"
+
 OLD_ROUTE = "/desk/ai-snaplead---connector"
 NEW_ROUTE = "/desk/sigzenlead-connector"
 
@@ -44,7 +49,7 @@ class TestWorkspaceRoute(IntegrationTestCase):
 	def setUp(self):
 		if not frappe.db.exists("Workspace", install.WORKSPACE):
 			self.skipTest("the connector workspace is not on this site")
-		if not frappe.db.exists("Workspace Sidebar", install.SIDEBAR):
+		if not frappe.db.exists(SIDEBAR_DT, install.SIDEBAR):
 			self.skipTest("the connector sidebar is not on this site")
 		if not _app_icon():
 			self.skipTest("the connector tile is not on this site")
@@ -82,8 +87,8 @@ class TestWorkspaceRoute(IntegrationTestCase):
 		# desktop.js sends the tile to the sidebar's FIRST Link entry, and builds that URL from the
 		# workspace's TITLE.
 		first = frappe.get_all(
-			"Workspace Sidebar Item",
-			filters={"parent": install.SIDEBAR, "parenttype": "Workspace Sidebar", "type": "Link"},
+			SIDEBAR_ITEM_DT,
+			filters={"parent": install.SIDEBAR, "parenttype": SIDEBAR_DT, "type": "Link"},
 			fields=["link_type", "link_to"],
 			order_by="idx asc",
 			limit=1,
@@ -137,6 +142,10 @@ class TestWorkspaceRoute(IntegrationTestCase):
 		self.assertFalse(frappe.db.exists("Workspace", install.WORKSPACE))
 		self.assertEqual(frappe.db.get_value("Workspace", workspace, "title"), workspace)
 
+	def _needs_archive_store(self):
+		if not brand_rename.has_sidebar_store():
+			self.skipTest("the empty placeholder sidebar exists only in the pre-16.60 Workspace Sidebar store")
+
 	def _repair(self):
 		"""What `bench migrate` runs: before_migrate's rename, then after_migrate's repairs."""
 		brand_rename.rename_desk()
@@ -155,16 +164,16 @@ class TestWorkspaceRoute(IntegrationTestCase):
 			f"<b>{install.WORKSPACE_HEADING}</b>", frappe.db.get_value("Workspace", install.WORKSPACE, "content")
 		)
 
-		self.assertEqual(frappe.db.get_value("Workspace Sidebar", install.SIDEBAR, "title"), install.SIDEBAR)
+		self.assertEqual(frappe.db.get_value(SIDEBAR_DT, install.SIDEBAR, "title"), install.SIDEBAR)
 		self.assertTrue(
 			frappe.db.exists(
-				"Workspace Sidebar Item",
+				SIDEBAR_ITEM_DT,
 				{"parent": install.SIDEBAR, "link_type": "Workspace", "link_to": install.WORKSPACE},
 			)
 		)
 		self.assertFalse(
 			frappe.db.exists(
-				"Workspace Sidebar Item",
+				SIDEBAR_ITEM_DT,
 				{"link_type": "Workspace", "link_to": ("in", brand_rename.LEGACY_WORKSPACES)},
 			)
 		)
@@ -198,6 +207,8 @@ class TestWorkspaceRoute(IntegrationTestCase):
 		"""A 1.1 site has two sidebars: the real one under the app's label, and frappe's empty one
 		under the workspace's name. Moved to the app's label first, the empty one would strand the
 		real one under the old label."""
+		if not brand_rename.has_sidebar_store():
+			self.skipTest("Frappe 16.60+ has no empty sidebar under the workspace's name: see the next test")
 		frappe.db.delete("Workspace Sidebar", {"name": install.WORKSPACE})
 		frappe.delete_doc("Workspace Sidebar", install.WORKSPACE, force=True, ignore_missing=True)
 		self.assertTrue(brand_rename.rename_sidebar(install.SIDEBAR, "AI SnapLead - Connector"))
@@ -216,6 +227,37 @@ class TestWorkspaceRoute(IntegrationTestCase):
 		self.assertFalse(frappe.db.exists("Workspace Sidebar", "AI SnapLead - Connector"))
 		self.assertFalse(frappe.db.exists("Workspace Sidebar", brand_rename.PREVIOUS_WORKSPACE))
 
+	def test_a_converted_sidebar_under_an_old_label_moves_to_the_app_label(self):
+		"""Frappe 16.60+: a site converted while the app still carried an old name holds the
+		module's `Sidebar` under that name. It follows the app's label, and the read-only
+		`Workspace Sidebar` archive is never written."""
+		if not brand_rename.has_module_sidebars():
+			self.skipTest("Frappe before 16.60 keeps sidebars in Workspace Sidebar")
+		old = "AI SnapLead - Connector"
+		self.assertTrue(brand_rename.rename_sidebar(install.SIDEBAR, old))
+		self.assertFalse(frappe.db.exists("Sidebar", install.SIDEBAR))
+
+		brand_rename.rename_desk()
+
+		self.assertTrue(frappe.db.exists("Sidebar", install.SIDEBAR))
+		self.assertFalse(frappe.db.exists("Sidebar", old))
+		self.assertEqual(frappe.db.get_value("Sidebar", install.SIDEBAR, "title"), install.SIDEBAR)
+
+	def test_nothing_is_written_to_the_archived_workspace_sidebar(self):
+		"""Frappe 16.60+: `Workspace Sidebar` is an archive that raises on a write outside migrate.
+		The repair must run clean there and leave it exactly as it was."""
+		if not brand_rename.has_module_sidebars():
+			self.skipTest("Frappe before 16.60 keeps sidebars in Workspace Sidebar")
+		before = frappe.db.sql("select name, modified from `tabWorkspace Sidebar` order by name")
+		items_before = frappe.db.count("Workspace Sidebar Item")
+		frappe.flags.in_migrate = False
+		try:
+			self._repair()
+		finally:
+			frappe.flags.in_migrate = False
+		self.assertEqual(frappe.db.sql("select name, modified from `tabWorkspace Sidebar` order by name"), before)
+		self.assertEqual(frappe.db.count("Workspace Sidebar Item"), items_before)
+
 	def test_site_on_the_release_1_names_is_renamed(self):
 		"""A site still on "Sigzen - AI Scan CRM Connector" (release 1.0.0) lands on the same shape."""
 		old = "Sigzen - AI Scan CRM Connector"
@@ -229,9 +271,9 @@ class TestWorkspaceRoute(IntegrationTestCase):
 		sidebar = install.SIDEBAR
 		frappe.get_doc(
 			{
-				"doctype": "Workspace Sidebar Item",
+				"doctype": SIDEBAR_ITEM_DT,
 				"parent": sidebar,
-				"parenttype": "Workspace Sidebar",
+				"parenttype": SIDEBAR_DT,
 				"parentfield": "items",
 				"idx": 99,
 				"label": "zz client entry",
@@ -244,21 +286,23 @@ class TestWorkspaceRoute(IntegrationTestCase):
 		self._put_site_back(old, old, f"{old} workspace")
 		self._repair()
 		self.assertTrue(
-			frappe.db.exists("Workspace Sidebar Item", {"parent": sidebar, "label": "zz client entry"})
+			frappe.db.exists(SIDEBAR_ITEM_DT, {"parent": sidebar, "label": "zz client entry"})
 		)
 
 	def test_the_workspace_name_holds_an_empty_sidebar(self):
 		"""Otherwise frappe makes one up (the module shares the name) and a visit by URL shows it."""
+		self._needs_archive_store()
 		from frappe.desk.doctype.workspace_sidebar.workspace_sidebar import auto_generate_sidebar_from_module
 
-		self.assertTrue(frappe.db.exists("Workspace Sidebar", install.WORKSPACE))
-		self.assertFalse(frappe.db.exists("Workspace Sidebar Item", {"parent": install.WORKSPACE}))
+		self.assertTrue(frappe.db.exists(SIDEBAR_DT, install.WORKSPACE))
+		self.assertFalse(frappe.db.exists(SIDEBAR_ITEM_DT, {"parent": install.WORKSPACE}))
 		self.assertNotIn(
 			install.WORKSPACE, [sidebar.title for sidebar in auto_generate_sidebar_from_module()]
 		)
 		self.assertFalse(install._ensure_sidebar_placeholder())
 
 	def test_a_generated_sidebar_under_the_workspace_name_is_emptied(self):
+		self._needs_archive_store()
 		shortcut = frappe.get_all(
 			"Workspace Shortcut", filters={"parent": install.WORKSPACE}, pluck="link_to", limit=1
 		)
@@ -266,37 +310,39 @@ class TestWorkspaceRoute(IntegrationTestCase):
 		items += [{"label": s, "type": "Link", "link_type": "DocType", "link_to": s} for s in shortcut]
 		self._fill_placeholder(items)
 		self.assertTrue(install._ensure_sidebar_placeholder())
-		self.assertTrue(frappe.db.exists("Workspace Sidebar", install.WORKSPACE))
-		self.assertFalse(frappe.db.exists("Workspace Sidebar Item", {"parent": install.WORKSPACE}))
+		self.assertTrue(frappe.db.exists(SIDEBAR_DT, install.WORKSPACE))
+		self.assertFalse(frappe.db.exists(SIDEBAR_ITEM_DT, {"parent": install.WORKSPACE}))
 		self.assertFalse(install._ensure_sidebar_placeholder())
 
 	def test_a_sidebar_a_client_edited_is_kept(self):
+		self._needs_archive_store()
 		items = [
 			{"label": "Home", "type": "Link", "link_type": "Workspace", "link_to": install.WORKSPACE},
 			{"label": "Customers", "type": "Link", "link_type": "DocType", "link_to": "Customer"},
 		]
 		self._fill_placeholder(items)
 		self.assertFalse(install._ensure_sidebar_placeholder())
-		self.assertEqual(frappe.db.count("Workspace Sidebar Item", {"parent": install.WORKSPACE}), 2)
+		self.assertEqual(frappe.db.count(SIDEBAR_ITEM_DT, {"parent": install.WORKSPACE}), 2)
 
 	def test_a_missing_placeholder_is_created(self):
-		frappe.db.delete("Workspace Sidebar", {"name": install.WORKSPACE})
+		self._needs_archive_store()
+		frappe.db.delete(SIDEBAR_DT, {"name": install.WORKSPACE})
 		self.assertTrue(install._ensure_sidebar_placeholder())
-		self.assertTrue(frappe.db.exists("Workspace Sidebar", install.WORKSPACE))
+		self.assertTrue(frappe.db.exists(SIDEBAR_DT, install.WORKSPACE))
 
 	def _fill_placeholder(self, items):
 		name = install.WORKSPACE
-		self.assertTrue(frappe.db.exists("Workspace Sidebar", name))
+		self.assertTrue(frappe.db.exists(SIDEBAR_DT, name))
 		# The class rolls back only at its end; the next test must find the placeholder empty.
 		self.addCleanup(
-			frappe.db.delete, "Workspace Sidebar Item", {"parent": name, "parenttype": "Workspace Sidebar"}
+			frappe.db.delete, SIDEBAR_ITEM_DT, {"parent": name, "parenttype": SIDEBAR_DT}
 		)
 		for idx, item in enumerate(items, start=1):
 			frappe.get_doc(
 				{
-					"doctype": "Workspace Sidebar Item",
+					"doctype": SIDEBAR_ITEM_DT,
 					"parent": name,
-					"parenttype": "Workspace Sidebar",
+					"parenttype": SIDEBAR_DT,
 					"parentfield": "items",
 					"idx": idx,
 					**item,
