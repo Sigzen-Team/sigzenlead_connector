@@ -1,11 +1,8 @@
 app_name = "sigzenlead_connector"
-# The package is named after the app. It was `vc_connector` before its first public release,
-# `sigzen_ai_scan_crm_connector` in release 1.0.0 (when the product was "Sigzen - AI Scan CRM") and
-# `ai_snaplead_connector` in releases 1.1.x (when it was "AI SnapLead").
-# The API paths under every old name still answer (see override_whitelisted_methods below), and a
-# site that installed an old package is renamed by the ordinary `bench migrate` (see
-# upgrade/from_old_package.py and the stand-in packages vc_connector/,
-# sigzen_ai_scan_crm_connector/ and ai_snaplead_connector/ next to this one).
+# The package is named after the app, and it is the only app in this repository. Earlier
+# development builds and releases used other package names; a site still installed under one of
+# them is moved to this name once, by install-app (see upgrade/from_old_package.py and
+# docs/UPGRADE_FROM_OLD_PACKAGE.md).
 #
 # The Marketplace listing name and the Desk tile:
 app_title = "SigzenLead - Connector"
@@ -264,47 +261,9 @@ else:
 # Overriding Methods
 # ------------------------------
 #
-# The API was served under three earlier package names: `vc_connector` (development builds),
-# `sigzen_ai_scan_crm_connector` (release 1.0.0) and `ai_snaplead_connector` (1.1.x). A central site built before a rename still calls
-# those paths, and a client must not lose deliveries because the two sides upgraded on different
-# days. frappe resolves this map BEFORE importing the path, so the old spellings keep working
-# although those packages hold no code any more (only the stand-ins that rename a site).
-override_whitelisted_methods = {
-	# ai_snaplead_connector
-	"ai_snaplead_connector.api.v1.sync.ping": "sigzenlead_connector.api.v1.sync.ping",
-	"ai_snaplead_connector.api.v1.sync.upsert_lead_graph": "sigzenlead_connector.api.v1.sync.upsert_lead_graph",
-	"ai_snaplead_connector.api.v1.sync.pull_changes": "sigzenlead_connector.api.v1.sync.pull_changes",
-	"ai_snaplead_connector.api.v1.legacy_sync.ping_remote_sync": "sigzenlead_connector.api.v1.legacy_sync.ping_remote_sync",
-	"ai_snaplead_connector.api.v1.legacy_sync.upsert_document": "sigzenlead_connector.api.v1.legacy_sync.upsert_document",
-	"ai_snaplead_connector.api.v1.legacy_sync.issue_connector_token": "sigzenlead_connector.api.v1.legacy_sync.issue_connector_token",
-	# sigzen_ai_scan_crm_connector
-	"sigzen_ai_scan_crm_connector.api.v1.sync.ping": "sigzenlead_connector.api.v1.sync.ping",
-	"sigzen_ai_scan_crm_connector.api.v1.sync.upsert_lead_graph": "sigzenlead_connector.api.v1.sync.upsert_lead_graph",
-	"sigzen_ai_scan_crm_connector.api.v1.sync.pull_changes": "sigzenlead_connector.api.v1.sync.pull_changes",
-	"sigzen_ai_scan_crm_connector.api.v1.legacy_sync.ping_remote_sync": "sigzenlead_connector.api.v1.legacy_sync.ping_remote_sync",
-	"sigzen_ai_scan_crm_connector.api.v1.legacy_sync.upsert_document": "sigzenlead_connector.api.v1.legacy_sync.upsert_document",
-	"sigzen_ai_scan_crm_connector.api.v1.legacy_sync.issue_connector_token": "sigzenlead_connector.api.v1.legacy_sync.issue_connector_token",
-	# vc_connector
-	"vc_connector.api.v1.sync.ping": "sigzenlead_connector.api.v1.sync.ping",
-	"vc_connector.api.v1.sync.upsert_lead_graph": "sigzenlead_connector.api.v1.sync.upsert_lead_graph",
-	"vc_connector.api.v1.sync.pull_changes": "sigzenlead_connector.api.v1.sync.pull_changes",
-	"vc_connector.api.v1.legacy_sync.ping_remote_sync": "sigzenlead_connector.api.v1.legacy_sync.ping_remote_sync",
-	"vc_connector.api.v1.legacy_sync.upsert_document": "sigzenlead_connector.api.v1.legacy_sync.upsert_document",
-	"vc_connector.api.v1.legacy_sync.issue_connector_token": "sigzenlead_connector.api.v1.legacy_sync.issue_connector_token",
-	# Connector Settings buttons: a desk page loaded before the upgrade still calls the old path.
-	"ai_snaplead_connector.ai_snaplead_connector.doctype.connector_settings.connector_settings.generate_connector_token": (
-		"sigzenlead_connector.sigzenlead_connector.doctype.connector_settings.connector_settings.generate_connector_token"
-	),
-	"ai_snaplead_connector.ai_snaplead_connector.doctype.connector_settings.connector_settings.repair_business_id": (
-		"sigzenlead_connector.sigzenlead_connector.doctype.connector_settings.connector_settings.repair_business_id"
-	),
-	"sigzen_ai_scan_crm_connector.sigzen___ai_scan_crm_connector.doctype.connector_settings.connector_settings.generate_connector_token": (
-		"sigzenlead_connector.sigzenlead_connector.doctype.connector_settings.connector_settings.generate_connector_token"
-	),
-	"sigzen_ai_scan_crm_connector.sigzen___ai_scan_crm_connector.doctype.connector_settings.connector_settings.repair_business_id": (
-		"sigzenlead_connector.sigzenlead_connector.doctype.connector_settings.connector_settings.repair_business_id"
-	),
-}
+# override_whitelisted_methods = {
+# 	"frappe.desk.doctype.event.event.get_events": "sigzenlead_connector.event.get_events"
+# }
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,

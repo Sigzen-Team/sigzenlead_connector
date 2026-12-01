@@ -270,10 +270,9 @@ Three endpoints, and there is no fourth way in.
 | `upsert_lead_graph` | `/api/method/sigzenlead_connector.api.v1.sync.upsert_lead_graph` | POST |
 | `pull_changes` | `/api/method/sigzenlead_connector.api.v1.sync.pull_changes` | GET, POST |
 
-The same three (and the legacy_sync fallbacks) also answer under the app's earlier package
-names, `ai_snaplead_connector.api.v1.*` (1.1.x), `sigzen_ai_scan_crm_connector.api.v1.*` (release 1.0.0) and `vc_connector.api.v1.*`
-(development builds), through `override_whitelisted_methods` in hooks.py. A central site built
-before a rename keeps working; a current central asks for `sigzenlead_connector` first.
+They answer only under `sigzenlead_connector`. The paths under the app's earlier package names
+were removed (see CHANGELOG.md, "Removed legacy app names"); a current central site asks for
+`sigzenlead_connector` first.
 
 All three require the API key/secret. `upsert_lead_graph` and `pull_changes` additionally
 require the `X-VC-Connector-Token` header; `ping` does not, so a central site can discover an
