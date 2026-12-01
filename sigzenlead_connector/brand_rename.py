@@ -124,6 +124,32 @@ def has_app_desktop():
 	return bool(frappe.db.exists("DocType", "Workspace Sidebar"))
 
 
+def has_sidebar_store():
+	"""Whether sidebars still live in the Workspace Sidebar store (Frappe 16 before the Sidebar doctype).
+
+	Frappe 16.60 replaced that store with the per-module `Sidebar` doctype and kept
+	`Workspace Sidebar` only as an inert archive: nothing reads it, and a write to it outside
+	migrate / install / patch raises "archive of the previous navigation". So the archive is
+	written only while the Sidebar doctype does not exist yet -- which includes the
+	`before_migrate` of the very migrate that upgrades a site to 16.60, where renaming the old
+	sidebar is exactly what makes the conversion that follows name it correctly.
+
+	A feature check, not a version one. False on Frappe 15 (no Workspace Sidebar at all) and on
+	every Frappe that has the Sidebar doctype.
+	"""
+	return bool(frappe.db.exists("DocType", "Workspace Sidebar")) and not has_module_sidebars()
+
+
+def has_module_sidebars():
+	"""Whether this Frappe keeps sidebars in the per-module `Sidebar` doctype (16.60 and later)."""
+	return bool(frappe.db.exists("DocType", "Sidebar"))
+
+
+def sidebar_item_doctype():
+	"""The child doctype that holds the connector's sidebar entries on this Frappe."""
+	return "Sidebar Item" if has_module_sidebars() else "Workspace Sidebar Item"
+
+
 def refresh_module_map():
 	"""Drop the cached app -> modules map, which still lists the old folder.
 
@@ -230,7 +256,10 @@ def repoint_sidebar_items(old, new):
 	the old name drops out of the sidebar (is_item_allowed finds no such workspace) and a
 	sidebar with no item left disappears from the desk with its tile.
 	"""
-	table = frappe.qb.DocType("Workspace Sidebar Item")
+	item_doctype = sidebar_item_doctype()
+	if not frappe.db.table_exists(item_doctype):
+		return False
+	table = frappe.qb.DocType(item_doctype)
 	frappe.qb.update(table).set(table.link_to, new).where(
 		(table.link_type == "Workspace") & (table.link_to == old)
 	).run()
@@ -238,18 +267,29 @@ def repoint_sidebar_items(old, new):
 
 
 def rename_sidebar(old, new):
-	"""Move the Workspace Sidebar the tile opens onto the app's label.
+	"""Move the sidebar the tile opens onto the app's label.
 
-	`Workspace Sidebar.title` is UNIQUE and is also the row's name, and desktop.js resolves a
-	tile through the sidebar named like the tile's label. Never merges two sidebars: if both
-	exist the client's own one is left where it is.
+	Both stores key the row by its title, which is UNIQUE, and the app tile resolves its sidebar
+	through the tile's label. Never merges two sidebars: if both exist the client's own one is
+	left where it is.
+
+	On Frappe 16.60+ that is the `Sidebar` of the module (a converted site may carry one under an
+	old app label); the archived `Workspace Sidebar` is never touched there, because it takes no
+	writes. On older Frappe 16 it is the `Workspace Sidebar`.
 	"""
-	if old == new or not frappe.db.exists("Workspace Sidebar", old):
+	if old == new:
 		return False
-	if frappe.db.exists("Workspace Sidebar", new):
+	doctype = "Sidebar" if has_module_sidebars() else "Workspace Sidebar"
+	if doctype == "Workspace Sidebar" and not has_sidebar_store():
 		return False
-	frappe.rename_doc("Workspace Sidebar", old, new, force=True, show_alert=False)
-	frappe.db.set_value("Workspace Sidebar", new, "title", new, update_modified=False)
+	if doctype == "Sidebar" and new == WORKSPACE:
+		# The empty sidebar frappe used to keep under the workspace's name does not exist as a
+		# Sidebar: a shell named after the module is the module's own (see install.SIDEBAR).
+		return False
+	if not frappe.db.exists(doctype, old) or frappe.db.exists(doctype, new):
+		return False
+	frappe.rename_doc(doctype, old, new, force=True, show_alert=False)
+	frappe.db.set_value(doctype, new, "title", new, update_modified=False)
 	return True
 
 
@@ -285,7 +325,8 @@ def repoint_icon_links(old):
 	"""
 	from frappe.utils import slug
 
-	if old != APP_LABEL and frappe.db.exists("Workspace Sidebar", APP_LABEL):
+	sidebar_doctype = "Sidebar" if has_module_sidebars() else "Workspace Sidebar"
+	if old != APP_LABEL and frappe.db.exists(sidebar_doctype, APP_LABEL):
 		frappe.db.sql(
 			"""update `tabDesktop Icon` set link_to = %s
 			   where link_to = %s and link_type in ('Workspace Sidebar', 'Workspace')""",
