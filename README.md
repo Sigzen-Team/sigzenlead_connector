@@ -212,8 +212,9 @@ on your site. The connector's own records (settings, link rows and log) are remo
   protection and the upgrade path for older installs
 - [Field map](FIELD_MAP.md): which incoming field goes to which ERPNext field
 - [Changelog](CHANGELOG.md): release history and tested versions
-- [Upgrading from an older package name](docs/UPGRADE_FROM_OLD_PACKAGE.md): only for sites that
-  installed `vc_connector`, `sigzen_ai_scan_crm_connector` (release 1.0.0) or `ai_snaplead_connector` (1.1.x)
+- [Upgrading a site installed under an earlier package name](docs/UPGRADE_FROM_OLD_PACKAGE.md):
+  only for a site where `bench --site <site> list-apps` shows a connector name other than
+  `sigzenlead_connector`
 
 ## Development
 
