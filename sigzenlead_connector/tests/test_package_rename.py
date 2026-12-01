@@ -1,29 +1,27 @@
 # Copyright (c) 2026, support@sigzen.com and contributors
 # For license information, please see license.txt
-"""The package was `vc_connector` until its first release and `sigzen_ai_scan_crm_connector` in
-release 1.0.0. Nothing may break because of either.
+"""The package was `vc_connector` until its first release, `sigzen_ai_scan_crm_connector` in
+release 1.0.0 and `ai_snaplead_connector` in 1.1.x. It is `sigzenlead_connector` now, and the
+repository holds no other app.
 
-Run: bench --site clienttest run-tests --module sigzenlead_connector.tests.test_package_rename
+Run: bench --site <test-site> run-tests --module sigzenlead_connector.tests.test_package_rename
 
 Two promises are pinned here.
 
-1. A central site that still calls the API under the old package name is answered. The
-   central and a client's ERPNext are upgraded by different people, so for a while the old
-   paths are what arrives. If one of them stops resolving, that client silently stops
-   receiving leads.
+1. Frappe Cloud and `bench get-app` see exactly one app, `sigzenlead_connector`. Frappe Cloud
+   names an app after the first top-level folder with hooks.py and patches.txt; bench after
+   pyproject's [project].name. The old-name stand-in packages were removed so nothing else
+   can be picked.
 
-2. A site that installed the old package is moved across by the ordinary `bench migrate`
-   (through the stand-in packages `vc_connector` and `sigzen_ai_scan_crm_connector`) without
-   re-running patches. One of those
+2. A site that installed an old package is moved across by `bench install-app
+   sigzenlead_connector` (this app's before_install) without re-running patches. One of those
    patches rewrites the client's existing Leads; running it twice because its name in the
    Patch Log changed is exactly the accident the rename exists to prevent.
 
-The full round trip (install, turn the site back into an old-name install, `bench migrate`)
-renames a real site, so it is not run here; it is recorded in CHANGELOG.md.
+The full round trip (install, turn the site back into an old-name install, install-app,
+migrate) renames a real site, so it is not run here; it is recorded in docs/CLEANUP_LEGACY.md.
 """
 
-import importlib
-import inspect
 import os
 from unittest import mock
 
@@ -31,46 +29,22 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 import sigzenlead_connector
-from sigzenlead_connector.api.v1 import legacy_sync, sync
 from sigzenlead_connector.brand_rename import has_app_desktop
 from sigzenlead_connector.upgrade import from_old_package as upgrade
 
-#: Every earlier package name; each one has a stand-in package and API aliases.
+#: Every earlier package name. None of them ships in this repository any more.
 OLD_NAMES = ("ai_snaplead_connector", "sigzen_ai_scan_crm_connector", "vc_connector")
 OLD = OLD_NAMES[0]
 NEW = "sigzenlead_connector"
 
 
-def _whitelisted(module):
-	"""Dotted paths (minus the package) of every whitelisted function a module defines."""
-	found = []
-	for name, fn in inspect.getmembers(module, inspect.isfunction):
-		if fn.__module__ == module.__name__ and fn in frappe.whitelisted:
-			found.append(f"{module.__name__[len(NEW) + 1 :]}.{name}")
-	return found
-
-
-class TestTheOldApiPathsStillAnswer(IntegrationTestCase):
-	def test_every_api_method_has_an_alias_under_each_old_package(self):
-		aliases = frappe.get_hooks("override_whitelisted_methods")
-		methods = _whitelisted(sync) + _whitelisted(legacy_sync)
-		self.assertTrue(methods, "found no whitelisted API methods; this test is looking in the wrong place")
-		for old in OLD_NAMES:
-			for suffix in methods:
-				with self.subTest(old=old, method=suffix):
-					self.assertIn(
-						f"{NEW}.{suffix}",
-						aliases.get(f"{old}.{suffix}") or [],
-						f"{old}.{suffix} no longer resolves: a central site built before the rename cannot call it",
-					)
-
-	def test_each_alias_points_at_a_real_whitelisted_function(self):
-		for old_path, targets in frappe.get_hooks("override_whitelisted_methods").items():
-			if not old_path.startswith(tuple(f"{old}." for old in OLD_NAMES)):
-				continue
-			with self.subTest(path=old_path):
-				fn = frappe.get_attr(targets[-1])
-				self.assertIn(fn, frappe.whitelisted)
+class TestOnlyTheNewNameRemains(IntegrationTestCase):
+	def test_no_api_path_answers_under_an_old_package(self):
+		"""The aliases under the old package names were removed with the stand-ins."""
+		aliases = frappe.get_hooks("override_whitelisted_methods") or {}
+		for path in aliases:
+			with self.subTest(path=path):
+				self.assertFalse(path.startswith(tuple(f"{old}." for old in OLD_NAMES)))
 
 	def test_the_app_is_installed_under_its_new_name(self):
 		apps = frappe.get_installed_apps()
@@ -160,66 +134,48 @@ class TestUpgradeFromTheOldPackage(IntegrationTestCase):
 		self.assertEqual(upgrade.rewrite_asset_urls(old_app, new_app), 0)
 
 
-class TestTheOldNameStillLoads(IntegrationTestCase):
-	"""What `bench build` and `bench migrate` need from each old name on an old bench."""
+class TestTheRepositoryHoldsOneApp(IntegrationTestCase):
+	"""What Frappe Cloud and `bench get-app` read to name the app."""
 
-	def test_the_stand_in_is_a_real_package(self):
-		# A folder of leftovers imports as a namespace package with __file__ = None, which is
-		# the `bench build` TypeError this package exists to prevent.
-		for old in OLD_NAMES:
-			with self.subTest(old=old):
-				module = importlib.import_module(old)
-				self.assertIsNotNone(module.__file__)
-
-	def test_frappe_can_read_it_as_an_app(self):
-		from frappe.modules.patch_handler import get_patches_from_app
-
-		for old in OLD_NAMES:
-			with self.subTest(old=old):
-				self.assertTrue(os.path.exists(frappe.get_app_path(old, "modules.txt")))
-				self.assertEqual(frappe.get_module_list(old), [])
-				# No patches.txt on purpose (see the test below); migrate reads that as "no patches".
-				self.assertFalse(os.path.exists(frappe.get_app_path(old, "patches.txt")))
-				self.assertEqual(get_patches_from_app(old), [])
+	def _root(self):
+		return os.path.dirname(os.path.dirname(sigzenlead_connector.__file__))
 
 	def test_frappe_cloud_detects_the_real_package(self):
 		"""Frappe Cloud (press api/github.py _get_app_name_and_title_from_hooks) names the app after
-		the FIRST top-level folder, alphabetically, that holds both hooks.py and patches.txt. With
-		the stand-ins carrying a patches.txt that was `ai_snaplead_connector`, so the Marketplace
-		built the empty stand-in ("old name, renamed on migrate") instead of this app."""
-		root = os.path.dirname(os.path.dirname(sigzenlead_connector.__file__))
+		the FIRST top-level folder, in repository tree order (alphabetical), that holds both
+		hooks.py and patches.txt. When the old-name stand-ins carried a patches.txt that was
+		`ai_snaplead_connector`, and the Marketplace built the empty stand-in."""
+		root = self._root()
 		apps = sorted(
 			name
 			for name in os.listdir(root)
 			if os.path.isfile(os.path.join(root, name, "hooks.py"))
 			and os.path.isfile(os.path.join(root, name, "patches.txt"))
 		)
-		self.assertEqual(apps, ["sigzenlead_connector"])
+		self.assertEqual(apps, [NEW])
 
-	def test_its_only_hook_is_the_upgrade(self):
+	def test_no_other_top_level_package_has_hooks(self):
+		root = self._root()
+		with_hooks = sorted(
+			name for name in os.listdir(root) if os.path.isfile(os.path.join(root, name, "hooks.py"))
+		)
+		self.assertEqual(with_hooks, [NEW])
 		for old in OLD_NAMES:
-			with self.subTest(old=old):
-				hooks = importlib.import_module(f"{old}.hooks")
-				self.assertEqual(hooks.app_name, old)
-				# Inside the stand-in itself: frappe.get_attr() refuses a hook from an app the site
-				# does not list, and at that moment the site lists only the old name.
-				self.assertEqual(hooks.before_migrate, [f"{old}.upgrade.before_migrate"])
-				self.assertTrue(callable(importlib.import_module(f"{old}.upgrade").before_migrate))
-				for name in (
-					"doc_events",
-					"override_whitelisted_methods",
-					"after_migrate",
-					"scheduler_events",
-				):
-					self.assertFalse(hasattr(hooks, name), f"the stand-in must not carry {name}")
+			self.assertFalse(os.path.exists(os.path.join(root, old)), f"{old}/ is back in the repository")
 
-	def test_each_stand_in_hands_its_own_name_to_the_upgrade(self):
-		for old in OLD_NAMES:
-			with self.subTest(old=old):
-				stand_in = importlib.import_module(f"{old}.upgrade")
-				with mock.patch.object(upgrade, "upgrade_during_migrate") as run:
-					stand_in.before_migrate()
-				run.assert_called_once_with(old)
+	def test_bench_get_app_reads_the_new_name(self):
+		"""bench (utils/app.py get_app_name) takes pyproject.toml [project].name."""
+		try:
+			import tomllib
+		except ImportError:  # Python 3.10 (Frappe 15)
+			self.skipTest("tomllib needs Python 3.11")
+		path = os.path.join(self._root(), "pyproject.toml")
+		if not os.path.exists(path):
+			self.skipTest("pyproject.toml is not next to the package (installed as a wheel)")
+		with open(path, "rb") as handle:  # nosemgrep - this repository's own pyproject.toml
+			project = tomllib.load(handle)["project"]
+		self.assertEqual(project["name"], NEW)
+		self.assertEqual(frappe.get_hooks("app_name", app_name=NEW), [NEW])
 
 	def test_the_real_app_renames_instead_of_installing_twice(self):
 		self.assertEqual(
@@ -232,21 +188,20 @@ class TestUpgradeEntryPoints(IntegrationTestCase):
 	def test_a_site_on_the_new_name_is_left_alone(self):
 		self.assertFalse(upgrade.site_lists_old_app())
 		with mock.patch.object(upgrade, "rename_site") as rename:
-			upgrade.upgrade_during_migrate()
 			self.assertIsNone(upgrade.before_install())
 		rename.assert_not_called()
 
-	def test_it_refuses_when_the_new_app_is_not_on_the_bench(self):
-		"""Renaming then would point the site at an app the bench does not list."""
+	def test_install_app_on_an_old_name_site_renames_and_stops(self):
+		"""install_app treats False from before_install as "do not install": the rename replaces
+		the install, and the migrate that follows runs the pending patches."""
 		with (
 			mock.patch.object(upgrade, "site_lists_old_app", return_value=True),
-			mock.patch.object(frappe, "get_all_apps", return_value=["frappe", "erpnext", OLD]),
-			mock.patch.object(upgrade, "rename_site") as rename,
+			mock.patch.object(upgrade, "rename_site_from_every_old_name", return_value={}) as rename,
+			mock.patch.object(upgrade, "forget_cached_app_list"),
+			mock.patch.object(frappe.db, "commit"),
 		):
-			with self.assertRaises(frappe.ValidationError) as caught:
-				upgrade.upgrade_during_migrate(OLD)
-		rename.assert_not_called()
-		self.assertIn("bench get-app", str(caught.exception))
+			self.assertIs(upgrade.before_install(), False)
+		rename.assert_called_once_with()
 
 	def test_the_old_name_is_found_in_the_table(self):
 		row = frappe.db.sql(
