@@ -7,14 +7,18 @@ This app's Python package has carried four names:
 | `vc_connector` | development builds, before the first release |
 | `sigzen_ai_scan_crm_connector` | release 1.0.0, when the product was "Sigzen - AI Scan CRM" |
 | `ai_snaplead_connector` | releases 1.1.x, when the product was "AI SnapLead" |
-| `sigzenlead_connector` | now: the product is **SigzenLEAD** and the app is **SigzenLEAD - Connector** |
+| `sigzenlead_connector` | now: the product is **SigzenLEAD** and the app is **SigzenLead - Connector** |
 
 **If you install the app from the Frappe Marketplace, or install it for the first time, none of
 this applies to you.**
 
 It applies only to a bench where `bench --site <site> list-apps` shows `vc_connector`,
-`sigzen_ai_scan_crm_connector` or `ai_snaplead_connector`. The upgrade uses only standard bench commands; there is no
-script to run.
+`sigzen_ai_scan_crm_connector` or `ai_snaplead_connector`.
+
+The repository no longer ships packages under those names (they made Frappe Cloud pick the wrong
+app). A plain `bench migrate` on such a site therefore stops early with
+`ModuleNotFoundError: No module named '<old name>'` and leaves the connector's records as they
+were. One extra command, `install-app`, moves the site to the new name. It is run once per site.
 
 ## Steps
 
@@ -25,58 +29,56 @@ are retried by the central site; none are lost.
 # 1. Back up every site that has the connector
 bench --site <site> backup
 
-# 2. Get the app under its new name. bench clones the repository, then names the folder
-#    after the package: apps/sigzenlead_connector. On a bench that has release 1.0.0 the
-#    repository's name is already taken by the old folder, apps/sigzen_ai_scan_crm_connector,
-#    so bench asks "A directory for the application ... already exists. Do you want to
-#    continue and overwrite it?". Answer yes: bench moves the old folder to archived/apps/
-#    (it is not deleted) and clones the new release in its place.
+# 2. Get the app under its new name (folder apps/sigzenlead_connector)
 bench get-app <repository-url> --branch master
 
-# 3. Migrate. A site that still lists an old name is renamed automatically, first thing.
-bench --site all migrate
+# 3. Rename the existing install. On a site that still lists an old name, install-app does NOT
+#    install a second copy: it renames the site's records to sigzenlead_connector and stops.
+bench --site <site> install-app sigzenlead_connector
 
-# 4. Only if the bench still has a folder under an old name (apps/vc_connector, or
-#    apps/sigzen_ai_scan_crm_connector if you answered no in step 2): archive it.
-#    No site uses it any more.
-bench remove-app vc_connector
+# 4. Migrate. Only the patches that never ran under the old name run now.
+bench --site <site> migrate
 
-# 5. Rebuild and restart
+# 5. Take the old folder off the bench (apps/ai_snaplead_connector,
+#    apps/sigzen_ai_scan_crm_connector or apps/vc_connector). No site uses it any more.
+bench remove-app ai_snaplead_connector
+
+# 6. Rebuild and restart
 bench build --app sigzenlead_connector
 bench restart
 ```
 
-Step 3 prints one line per renamed site:
+Step 3 prints:
 
 ```
-<site>: renamed the installed app sigzen_ai_scan_crm_connector -> sigzenlead_connector (installed_apps=1, ...)
+<site> already had this app under an old name (ai_snaplead_connector, sigzen_ai_scan_crm_connector,
+vc_connector); renamed it to sigzenlead_connector (installed_apps=1, ...) instead of installing it again.
+Now run: bench --site <site> migrate
 ```
 
-`bench --site <site> install-app sigzenlead_connector` on such a site also works: it renames
-the existing install instead of installing a second copy, and asks you to run the migrate.
+## If step 3 fails with "No module named '<old name>'"
 
-## If you pulled the new code into the old folder
+The bench still lists the old app (`sites/apps.txt` names it) but its folder no longer holds a
+package of that name, usually because the new code was pulled into the old folder
+(`git pull` inside `apps/ai_snaplead_connector`). bench lists apps by FOLDER name, so it keeps
+loading the old name.
 
-`git pull` inside `apps/sigzen_ai_scan_crm_connector` (or `apps/vc_connector`) brings the new
-package into a folder whose name no longer matches it. bench lists apps by FOLDER name, so the
-bench keeps loading the old name, which is now only a stand-in, and the migrate stops with:
+Take the old folder off the bench, then repeat steps 2 to 4:
 
+```bash
+mkdir -p archived/apps && mv apps/ai_snaplead_connector archived/apps/   # the old folder
+sed -i '/^ai_snaplead_connector$/d' sites/apps.txt                       # its line in apps.txt
 ```
-<site> has the connector installed under its old name sigzen_ai_scan_crm_connector, but
-sigzenlead_connector is not on this bench yet. Run: bench get-app ...
-```
 
-It changes nothing. Do step 2 (answer yes: it archives the old folder) and run the migrate again.
+Nothing on the site changed in the failed attempt.
 
-## How it works
+## Frappe Cloud
 
-A site remembers its installed apps by package name, and `bench migrate` loads every one of
-them before it does anything else. So the repository carries a small package for each old name
-(`vc_connector/`, `sigzen_ai_scan_crm_connector/`, `ai_snaplead_connector/`) next to the real one. They have no features,
-no DocTypes and no API. The only hook of each is `before_migrate`, which renames the site's
-records to `sigzenlead_connector` and lets the same migrate carry on under the new name:
-pending patches run, patches that already ran do not run again. Once no site lists an old name,
-nothing loads its stand-in again.
+Frappe Cloud runs no bench commands of yours and fixes an app's name when the app is added, so a
+Frappe Cloud site that lists `ai_snaplead_connector` is moved by Sigzen support: write to
+support@sigzen.com.
+
+## What is renamed
 
 Your data is not touched. Only the places that record the app's name change:
 
@@ -93,16 +95,21 @@ Your data is not touched. Only the places that record the app's name change:
 | User / System Settings default app | if it named the old package |
 | `site_config.json` | the `installed_apps` key, if the site has one |
 
+The code is `sigzenlead_connector/upgrade/from_old_package.py` (the package rename, from
+`before_install`) and `sigzenlead_connector/brand_rename.py` (module, workspace, tile, DocType
+and role names, from `before_migrate`).
+
 ## What does not change
 
 - **The pairing.** Business ID, connector token and the integration user's API key stay as
   they are. Nothing has to be entered again on either side.
-- **The API.** The central site may keep calling `sigzen_ai_scan_crm_connector.api.v1.*` or
-  `vc_connector.api.v1.*`; those paths still answer. A central site that already knows the new
-  name tries `sigzenlead_connector.api.v1.*` first and falls back.
 - **The wire protocol.** `vc-connector/1`, the `X-VC-Connector-Token` header and the field names.
 - **Your records.** Leads, Contacts, Addresses, link rows and the log are untouched. DocType
   names (Connector Settings, Connector Log, ...) and the Connector Integration role stay.
+
+The API now answers only under `sigzenlead_connector.api.v1.*`. The central SigzenLEAD site asks
+for that name first and re-checks which name a client answers under at least once an hour, so
+deliveries to an upgraded site resume on their own within the hour (failed deliveries are retried).
 
 ## Checking the result
 

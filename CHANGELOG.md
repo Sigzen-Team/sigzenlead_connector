@@ -18,6 +18,36 @@ breaking change for every central site in the field and gets its own major relea
 
 ---
 
+## Unreleased: removed legacy app names
+
+The repository now holds exactly one Frappe app, `sigzenlead_connector`. `bench get-app` reads
+it from `pyproject.toml`; Frappe Cloud from the only top-level folder that has `hooks.py` and
+`patches.txt`. Audit, evidence and test results: `docs/CLEANUP_LEGACY.md`.
+
+### Removed
+
+- **The old-name stand-in packages** `ai_snaplead_connector/`, `sigzen_ai_scan_crm_connector/`
+  and `vc_connector/`. Each was an empty app whose only hook renamed a site still listing that
+  name on its first `bench migrate`; together they made the repository look like four apps.
+- **The API aliases under the old package names** (`ai_snaplead_connector.api.v1.*`,
+  `sigzen_ai_scan_crm_connector.api.v1.*`, `vc_connector.api.v1.*` and the two old Connector
+  Settings button paths). The central site asks for `sigzenlead_connector` first.
+- `upgrade_during_migrate()`, which only the stand-ins called.
+
+### Changed
+
+- **A site still installed under an old name is moved by `install-app`.** Run
+  `bench --site <site> install-app sigzenlead_connector`, then `bench --site <site> migrate`
+  (docs/UPGRADE_FROM_OLD_PACKAGE.md). Before that, `bench migrate` on such a site stops with
+  `No module named '<old name>'` and changes none of this app's records. Sites installed fresh,
+  or already migrated to `sigzenlead_connector`, need nothing.
+
+### Kept
+
+- The data migrations inside the app: `upgrade/from_old_package.py` (the package rename, now
+  from `before_install`), `brand_rename.py` (old module, workspace, tile, DocType and role
+  names) and `legacy/` with its patches (the development build's Lead custom fields).
+
 ## Unreleased: Frappe Cloud builds the right app
 
 ### Fixed
