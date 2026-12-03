@@ -8,10 +8,16 @@ Last reviewed: 2026-10-19, for release 1.1.0.
 
 ## Ready
 
-- [x] **Package name matches the app.** The package is `sigzenlead_connector`
-      (development builds were `vc_connector`, release 1.0.0 was `sigzen_ai_scan_crm_connector`, 1.1.x was `ai_snaplead_connector`;
-      `docs/UPGRADE_FROM_OLD_PACKAGE.md` covers the
-      few sites that installed one, and the old API paths still answer).
+- [x] **Package name matches the app, and it is the only app in the repository.** The
+      package is `sigzenlead_connector`; `pyproject.toml` `[project].name`, `hooks.py`
+      `app_name` and the only top-level folder holding `hooks.py` + `patches.txt` all say so,
+      which is what `bench get-app` and Frappe Cloud read (rule and links in
+      `docs/CLEANUP_LEGACY.md`). The old-name stand-in packages were removed;
+      `docs/UPGRADE_FROM_OLD_PACKAGE.md` covers the few sites installed under an earlier name.
+- [ ] **Frappe Cloud listing id.** A Frappe Cloud app's name is fixed when it is added. The
+      listing created while the stand-ins were in the repository is named
+      `ai_snaplead_connector` and cannot be renamed: add the app again from this repository
+      (it now detects `sigzenlead_connector`) and retire the old listing.
 - [x] **Packaging.** `pyproject.toml` declares the name, licence, description and the supported
       Frappe and ERPNext versions (`[tool.bench.frappe-dependencies]`). `required_apps` lists
       ERPNext. `__version__` is `1.1.0`.
@@ -64,8 +70,8 @@ the repository has to be on a host it can reach (GitHub is what the Marketplace 
 
 - [ ] Mirror or move the repository to a public or Frappe-Cloud-connected GitHub repository
 - [ ] Update the three URLs in `[project.urls]` in `pyproject.toml` and the `bench get-app`
-      line in `README.md` (today they point at the internal repository
-      `Sigzen-Team/ai_snaplead_connector`)
+      line in `README.md` if the public repository ends up somewhere other than
+      `Sigzen-Team/sigzenlead_connector` on GitHub
 - [ ] Review `gitlab-ci/`: the pipelines reference an internal image and host, which is right
       for the internal GitLab and should not be copied to a public repository as they are
 

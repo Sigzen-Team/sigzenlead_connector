@@ -11,25 +11,22 @@ The package has carried four names:
 
 A site that installs the app fresh from the Marketplace never runs any of this.
 
-NOTHING HERE IS RUN BY HAND. The upgrade happens inside the standard bench commands:
+HOW A SITE REACHES IT
+
+A site keeps its installed apps by package name, and `bench migrate` imports `<app>.hooks` for
+every one of them first. Until 2026-12 this repository shipped an empty stand-in package for each
+old name so that a plain migrate could get far enough to rename the site. The stand-ins made
+Frappe Cloud see several apps in one repository, so they were removed (docs/CLEANUP_LEGACY.md).
+
+The rename now runs from this app's own `before_install` (install.before_install ->
+before_install() below), once, by hand:
 
     bench get-app <repository-url> --branch master
-    bench --site all migrate
-    bench remove-app ai_snaplead_connector             (only if bench still lists the old folder)
+    bench --site <site> install-app sigzenlead_connector     renames instead of installing
+    bench --site <site> migrate                              runs only the still-pending patches
 
-HOW `bench migrate` REACHES IT
-
-A site keeps its installed apps in the database, and `bench migrate` imports `<app>.hooks` for
-every name on that list before it does anything else. So this repository ships a tiny stand-in
-package for each old name next to the real one (vc_connector/, sigzen_ai_scan_crm_connector/ and
-ai_snaplead_connector/).
-They have no features; the only hook of each is `before_migrate` -> upgrade_during_migrate()
-below, which renames the site and then lets the migrate carry on under the new name. They also
-make the old names importable again, which is what stops `bench build` failing with "expected
-str ... not NoneType" on a bench whose old app folder still holds leftovers of the old package.
-
-`bench --site <site> install-app sigzenlead_connector` on such a site does the same rename
-(before_install below) instead of installing a second copy.
+A `bench migrate` before that step stops early with "No module named '<old name>'" and
+leaves this app's records as they were. docs/UPGRADE_FROM_OLD_PACKAGE.md is the customer-facing version.
 
 WHAT IS RENAMED
 
@@ -46,8 +43,8 @@ WHAT IS RENAMED
                               Single values (Website Settings, Navbar Settings, ...)
     site_config.json          the `installed_apps` key, where a site keeps one
 
-The MODULE, the workspace and the desktop tile are renamed by brand_rename.py, which this calls
-once the package rename is done.
+The MODULE, the workspace and the desktop tile are renamed by brand_rename.py, from the
+`before_migrate` of the migrate that follows.
 
 Every step is idempotent: a site already on the new name has nothing to rename.
 Nothing is deleted except a duplicate row that the rename would collide with.
@@ -361,32 +358,6 @@ def forget_cached_app_list():
 
 def _describe(report):
 	return ", ".join(f"{key}={count}" for key, count in report.items() if count) or "nothing"
-
-
-def upgrade_during_migrate(old=OLD_APP):
-	"""`before_migrate` of a stand-in package (`old` is its name): rename the site, then run what
-	the real app's own `before_migrate` would have run, because the migrate's loop over installed
-	apps was read before the rename and will not reach the new name in this pass."""
-	if not site_lists_old_app(old):
-		return
-
-	if NEW_APP not in frappe.get_all_apps():
-		# The repository is on the bench only under its old folder name. Renaming the site now
-		# would point it at an app the bench does not list, and the connector would silently
-		# stop working, so stop here with the one standard command that fixes it.
-		raise frappe.ValidationError(
-			f"{frappe.local.site} has the connector installed under its old name {old}, "
-			f"but {NEW_APP} is not on this bench yet. Run:\n"
-			f"    bench get-app <connector repository URL> --branch master\n"
-			f"then run the migrate again. Nothing has been changed."
-		)
-
-	report = rename_site_from_every_old_name()
-	forget_cached_app_list()
-	print(f"{frappe.local.site}: renamed the installed app {old} -> {NEW_APP} ({_describe(report)})")
-
-	for fn in frappe.get_hooks("before_migrate", app_name=NEW_APP):
-		frappe.get_attr(fn)()
 
 
 def before_install():

@@ -15,9 +15,9 @@ folders and edits modules.txt. So the row is moved with plain SQL and the links 
 repointed with frappe's own rename helpers, without loading the Module Def controller.
 
 This step renames the MODULE, the workspace and the desktop tile. A site that installed the
-package under an old name (`vc_connector`, `sigzen_ai_scan_crm_connector`, `ai_snaplead_connector`) is first renamed by
-upgrade/from_old_package.py, from the stand-in package's own `before_migrate` in the same
-`bench migrate`; that step then calls this one.
+package under an earlier package name is first moved to `sigzenlead_connector` by
+upgrade/from_old_package.py (from `bench install-app`, see docs/UPGRADE_FROM_OLD_PACKAGE.md);
+the migrate that follows runs this step.
 
 Every step is idempotent and isolated in a savepoint: a site already on the new names is
 left alone, and one failing step cannot take the others (or the migrate) with it.
