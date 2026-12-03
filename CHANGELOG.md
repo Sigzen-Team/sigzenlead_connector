@@ -18,6 +18,30 @@ breaking change for every central site in the field and gets its own major relea
 
 ---
 
+## Unreleased: "Subscriber" instead of "Business" in what customers read
+
+Central now calls the customer account a **Subscriber** (IDs `SUB-00001` for new subscribers;
+existing ones keep `ORG-00001`). This release changes wording only.
+
+### Changed
+
+- **Labels.** "Business ID" reads **Subscriber ID** on Connector Settings, Connector Lead Link,
+  Connector Source Link and the `custom_business_id` Custom Field on Lead and Lead / UTM Source;
+  "Reject Business Mismatch" reads **Reject Subscriber Mismatch**. `bench migrate` updates
+  installed sites.
+- **Messages and help text** that named "business" for the SigzenLEAD account now say
+  "subscriber": the Connector Settings description, the Generate Connector Token prompt and
+  error (example `SUB-00001`, older IDs `ORG-00001`), the change-ID confirmation, the tenancy
+  and duplicate-lead refusals, and the README / reference docs.
+
+### Not changed
+
+- Fieldnames (`business_id`, `custom_business_id`, `reject_business_mismatch`), the
+  `vc-connector/1` envelope keys, error codes (`BUSINESS_MISMATCH` and the rest), method names
+  and URLs. Central and installed sites depend on them.
+- The ID check still accepts any short identifier, so `ORG-00103` and `SUB-00190` both work.
+- "Business card" and other ordinary uses of the word.
+
 ## Unreleased: removed legacy app names
 
 The repository now holds exactly one Frappe app, `sigzenlead_connector`. `bench get-app` reads

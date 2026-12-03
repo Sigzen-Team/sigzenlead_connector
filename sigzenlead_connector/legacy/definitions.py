@@ -2,6 +2,10 @@
 # For license information, please see license.txt
 """The Custom Field definitions, exactly as this app has always written them.
 
+Only one thing has ever changed: the label of ``custom_business_id`` reads "Subscriber ID"
+since 2026-12 (it was "Business ID"). Labels are cosmetic; the fieldname, fieldtype and
+options -- what restore and drop depend on -- are unchanged.
+
 One copy, read by three callers that must not drift apart:
 
 * ``install.py`` -- creates them on a client who has not migrated yet;
@@ -49,7 +53,7 @@ def lead_legacy_fields(source_fieldname):
 		},
 		{
 			"fieldname": "custom_business_id",
-			"label": "Business ID",
+			"label": "Subscriber ID",
 			"fieldtype": "Data",
 			"insert_after": source_fieldname,
 			"read_only": 1,
@@ -133,7 +137,7 @@ def source_legacy_fields(is_utm):
 	return [
 		{
 			"fieldname": "custom_business_id",
-			"label": "Business ID",
+			"label": "Subscriber ID",
 			"fieldtype": "Data",
 			"insert_after": "description" if is_utm else "source_name",
 			"read_only": 1,

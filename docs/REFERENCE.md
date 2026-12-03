@@ -163,10 +163,10 @@ connector refuses every push until the first three fields are set.
 
 | Field | Required | What it does |
 | --- | --- | --- |
-| `business_id` | **yes** | The business this ERP site speaks for. Checked against every payload at the door; a payload naming another business is refused with `BUSINESS_MISMATCH`. **Write-once** — re-pointing a configured site at a different business would silently re-tenant every row already mapped through `Connector Lead Link`, so the field refuses to change once set. |
+| `business_id` | **yes** | Labelled **Subscriber ID** on the form: the SigzenLEAD subscriber this ERP site speaks for, `SUB-00001` for subscribers created since 2026-12 or `ORG-00001` for older ones (both are valid; the fieldname and the wire key stay `business_id`). Checked against every payload at the door; a payload naming another business is refused with `BUSINESS_MISMATCH`. **Write-once** — re-pointing a configured site at a different business would silently re-tenant every row already mapped through `Connector Lead Link`, so the field refuses to change once set. |
 | `enabled` | **yes** | The off switch. While it is unticked every push is refused with `CONNECTOR_DISABLED` and nothing is written. |
 | `token_hash` | **yes** | SHA-256 of the shared connector token. The token itself is never stored. See *The connector token*. |
-| `reject_business_mismatch` | recommended | On (the normal case) this site holds exactly one business. Off means you are deliberately keeping several businesses in one Lead table, which changes how duplicate protection is scoped — see *Duplicate protection*. |
+| `reject_business_mismatch` | recommended | Labelled **Reject Subscriber Mismatch**. On (the normal case) this site holds exactly one business. Off means you are deliberately keeping several businesses in one Lead table, which changes how duplicate protection is scoped — see *Duplicate protection*. |
 | `central_site` | no | A note for your own reference: which central site this ERP is paired with. Nothing reads it; pairing is decided by `business_id` and the connector token. |
 | `last_request_on` | read-only | Stamped after each successful push. The quickest way to answer "is the central site actually reaching us?". |
 
@@ -182,7 +182,7 @@ bench --site <site> console
 ```python
 import frappe
 s = frappe.get_single("Connector Settings")
-s.business_id = "ACME-001"        # write-once: choose carefully
+s.business_id = "SUB-00001"       # the Subscriber ID (older subscribers: ORG-00001)
 s.enabled = 1
 s.token_hash = "<the sha256 from the next section>"
 s.reject_business_mismatch = 1
