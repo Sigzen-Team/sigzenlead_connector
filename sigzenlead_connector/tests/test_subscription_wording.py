@@ -1,8 +1,9 @@
 # Copyright (c) 2026, support@sigzen.com and contributors
-"""Customers read "Subscriber", never "Business", for their SigzenLEAD account (2026-12).
+"""Customers read "Subscription", never "Business" or "Subscriber", for their SigzenLEAD account.
 
-Central renamed its DocType Business -> Subscriber. New subscribers get SUB-xxxxx IDs, older
-ones keep ORG-xxxxx. Only the WORDING changed here: the fieldname ``business_id``, the wire key
+Central renamed its DocType Business -> SigzenLEAD Subscription (the unreleased "Subscriber" step
+in between never reached a customer). New subscriptions get SUB-xxxxx IDs, older ones keep
+ORG-xxxxx. Only the WORDING changed here: the fieldname ``business_id``, the wire key
 and the error code ``BUSINESS_MISMATCH`` stay, because central and installed sites read them.
 
 These tests pin both halves: the new labels and messages, and that both ID shapes still work.
@@ -38,13 +39,13 @@ def _label(doctype, fieldname):
 	return frappe.get_meta(doctype).get_field(fieldname).label
 
 
-class TestSubscriberLabels(SettingsTestCase):
-	def test_doctype_labels_say_subscriber_and_fieldnames_are_unchanged(self):
+class TestSubscriptionLabels(SettingsTestCase):
+	def test_doctype_labels_say_subscription_and_fieldnames_are_unchanged(self):
 		expected = {
-			("Connector Settings", "business_id"): "Subscriber ID",
-			("Connector Settings", "reject_business_mismatch"): "Reject Subscriber Mismatch",
-			("Connector Lead Link", "business_id"): "Subscriber ID",
-			("Connector Source Link", "business_id"): "Subscriber ID",
+			("Connector Settings", "business_id"): "Subscription ID",
+			("Connector Settings", "reject_business_mismatch"): "Reject Subscription Mismatch",
+			("Connector Lead Link", "business_id"): "Subscription ID",
+			("Connector Source Link", "business_id"): "Subscription ID",
 		}
 		for (doctype, fieldname), label in expected.items():
 			with self.subTest(doctype=doctype, fieldname=fieldname):
@@ -57,10 +58,10 @@ class TestSubscriberLabels(SettingsTestCase):
 		self.assertIn("ORG-00001", description)
 		self.assertNotIn("Business ID", meta.get_field("central_site").description)
 
-	def test_legacy_custom_field_label_says_subscriber(self):
+	def test_legacy_custom_field_label_says_subscription(self):
 		for fields in (lead_legacy_fields("utm_source"), source_legacy_fields(True)):
 			field = next(f for f in fields if f["fieldname"] == "custom_business_id")
-			self.assertEqual(field["label"], "Subscriber ID")
+			self.assertEqual(field["label"], "Subscription ID")
 
 	def test_settings_form_script_has_no_business_id_wording(self):
 		with open(SETTINGS_JS) as f:
@@ -69,7 +70,8 @@ class TestSubscriberLabels(SettingsTestCase):
 		self.assertTrue(translated)
 		for text in translated:
 			self.assertNotIn("Business", text)
-		self.assertIn("Subscriber ID Required", source)
+			self.assertNotIn("Subscriber", text)
+		self.assertIn("Subscription ID Required", source)
 
 
 class TestBothIdShapesAreAccepted(SettingsTestCase):
@@ -102,18 +104,23 @@ class TestBothIdShapesAreAccepted(SettingsTestCase):
 			with self.subTest(value=value):
 				sync._check_business(frappe._dict(business_id=value), value)
 
-	def test_mismatch_keeps_its_code_and_says_subscriber(self):
+	def test_mismatch_keeps_its_code_and_says_subscription(self):
 		with self.assertRaises(sync.ConnectorError) as caught:
 			sync._check_business(frappe._dict(business_id=OLD_STYLE_ID), NEW_STYLE_ID)
 		self.assertEqual(caught.exception.code, "BUSINESS_MISMATCH")
 		self.assertEqual(caught.exception.field, "business_id")
-		self.assertIn("subscriber", caught.exception.message)
+		self.assertIn("subscription", caught.exception.message)
+		self.assertNotIn("subscriber", caught.exception.message)
 		self.assertNotIn("business", caught.exception.message)
 
 		_configure(business_id=OLD_STYLE_ID, token_hash=STARTING_HASH)
 		result = self.issue(business_id=NEW_STYLE_ID)
 		self.assertEqual(result["error"]["code"], "BUSINESS_MISMATCH")
-		self.assertIn("subscriber", result["error"]["message"])
+		# Same opening words as central's own refusal (connector/utils._token_refusal_message).
+		self.assertIn(
+			"This ERPNext is already linked to another SigzenLEAD subscription", result["error"]["message"]
+		)
+		self.assertNotIn("subscriber", result["error"]["message"])
 		self.assertNotIn("business", result["error"]["message"])
 
 	def test_generate_token_without_an_id_explains_both_shapes(self):
@@ -122,6 +129,16 @@ class TestBothIdShapesAreAccepted(SettingsTestCase):
 			with self.assertRaises(frappe.ValidationError) as caught:
 				connector_settings.generate_connector_token()
 		message = str(caught.exception)
-		self.assertIn("Set the Subscriber ID first", message)
+		self.assertIn("Set the Subscription ID first", message)
 		self.assertIn("SUB-00001", message)
 		self.assertIn("ORG-00001", message)
+
+
+class TestNoSubscriberWordingLeft(SettingsTestCase):
+	def test_doctype_json_labels_and_descriptions(self):
+		for name in ("connector_settings", "connector_lead_link", "connector_source_link"):
+			with self.subTest(doctype=name):
+				meta = frappe.get_meta(name.replace("_", " ").title())
+				for field in meta.fields:
+					for text in (field.label or "", field.description or ""):
+						self.assertNotIn("subscriber", text.lower(), (field.fieldname, text))

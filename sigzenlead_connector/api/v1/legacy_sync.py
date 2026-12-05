@@ -172,9 +172,9 @@ def upsert_document(
 	return {"name": doc.name, "doctype": doctype, "operation": operation}
 
 
-#: What a central business id (the customer-facing "Subscriber ID") looks like. Central named
+#: What a central business id (the customer-facing "Subscription ID") looks like. Central named
 #: the DocType Business with the series ``ORG-.#####`` (ORG-00103); since 2026-12 it is
-#: Subscriber with ``SUB-.#####`` (SUB-00190), and old ORG- IDs stay valid. The series is
+#: SigzenLEAD Subscription with ``SUB-.#####`` (SUB-00190), and old ORG- IDs stay valid. The series is
 #: editable there, so this accepts any short identifier-shaped value rather than one
 #: pattern -- and refuses whitespace, quotes, markup and anything long, which no business id
 #: ever contains.
@@ -235,7 +235,7 @@ def issue_connector_token(business_id: str | None = None):
 		claimed = business_id.strip() if isinstance(business_id, str) else ""
 		if not BUSINESS_ID_PATTERN.match(claimed):
 			return _token_refusal(
-				"VALIDATION_FAILED", _("business_id is not a valid SigzenLEAD Subscriber ID.")
+				"VALIDATION_FAILED", _("business_id is not a valid SigzenLEAD Subscription ID.")
 			)
 
 		current = (settings.business_id or "").strip()
@@ -243,9 +243,9 @@ def issue_connector_token(business_id: str | None = None):
 			return _token_refusal(
 				"BUSINESS_MISMATCH",
 				_(
-					"This ERPNext is already linked to another SigzenLEAD subscriber ({0}), not {1}."
-					" An ERPNext System Manager must change Subscriber ID in Connector Settings"
-					" before it can be connected to this subscriber."
+					"This ERPNext is already linked to another SigzenLEAD subscription ({0}), not {1}."
+					" An ERPNext System Manager must change Subscription ID in Connector Settings"
+					" before it can be connected to this subscription."
 				).format(current, claimed),
 			)
 		settings.business_id = claimed

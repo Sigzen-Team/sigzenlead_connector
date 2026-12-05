@@ -11,7 +11,7 @@ frappe.ui.form.on("Connector Settings", {
 	},
 
 	before_save(frm) {
-		// Changing the Subscriber ID (business_id) re-stamps every row that carries the old one (see
+		// Changing the Subscription ID (business_id) re-stamps every row that carries the old one (see
 		// validate_business_id_change). Say how many, and let the user back out, before it does.
 		const previous = (frm._saved_business_id || "").trim();
 		const next = (frm.doc.business_id || "").trim();
@@ -26,7 +26,7 @@ frappe.ui.form.on("Connector Settings", {
 					const c = r.message || {};
 					frappe.confirm(
 						__(
-							"Change Subscriber ID from {0} to {1}? {2} lead link(s), {3} source link(s) and {4} lead(s) still on {0} will move to {1}. On the central site, the ERPNext Connector of subscriber {1} must point to this site.",
+							"Change Subscription ID from {0} to {1}? {2} lead link(s), {3} source link(s) and {4} lead(s) still on {0} will move to {1}. On the central site, the ERPNext Connector of subscription {1} must point to this site.",
 							[previous, next, c.lead_links || 0, c.source_links || 0, c.leads || 0]
 						),
 						() => resolve(),
@@ -50,14 +50,14 @@ frappe.ui.form.on("Connector Settings", {
 		// paste both halves in the right places -- which surfaced as TOKEN_INVALID on the
 		// first push if you got it wrong.
 		frm.add_custom_button(__("Generate Connector Token"), () => {
-			// The token is minted against the SAVED Subscriber ID (mandatory): without one the
+			// The token is minted against the SAVED Subscription ID (mandatory): without one the
 			// server refused with a bare 417 MandatoryError.
 			if (!(frm.doc.business_id || "").trim() || frm.is_dirty()) {
 				frappe.msgprint({
-					title: __("Subscriber ID Required"),
+					title: __("Subscription ID Required"),
 					indicator: "orange",
 					message: __(
-						"Enter the Subscriber ID this site belongs to (for example SUB-00001; older subscribers have IDs like ORG-00001) and save the form, then generate the connector token."
+						"Enter the Subscription ID this site belongs to (for example SUB-00001; older subscriptions have IDs like ORG-00001) and save the form, then generate the connector token."
 					),
 				});
 				return;
