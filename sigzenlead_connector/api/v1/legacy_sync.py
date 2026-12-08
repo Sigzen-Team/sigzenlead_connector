@@ -172,10 +172,12 @@ def upsert_document(
 	return {"name": doc.name, "doctype": doctype, "operation": operation}
 
 
-#: What a central business id looks like. Central names Business by the naming series
-#: ``ORG-.#####`` (ORG-00103), but the series is editable there, so this accepts any short
-#: identifier-shaped value rather than that one pattern -- and refuses whitespace, quotes,
-#: markup and anything long, which no business id ever contains.
+#: What a central business id (the customer-facing "Subscription ID") looks like. Central named
+#: the DocType Business with the series ``ORG-.#####`` (ORG-00103); since 2026-12 it is
+#: SigzenLEAD Subscription with ``SUB-.#####`` (SUB-00190), and old ORG- IDs stay valid. The series is
+#: editable there, so this accepts any short identifier-shaped value rather than one
+#: pattern -- and refuses whitespace, quotes, markup and anything long, which no business id
+#: ever contains.
 BUSINESS_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,139}$")
 
 
@@ -233,7 +235,7 @@ def issue_connector_token(business_id: str | None = None):
 		claimed = business_id.strip() if isinstance(business_id, str) else ""
 		if not BUSINESS_ID_PATTERN.match(claimed):
 			return _token_refusal(
-				"VALIDATION_FAILED", _("business_id is not a valid SigzenLEAD business ID.")
+				"VALIDATION_FAILED", _("business_id is not a valid SigzenLEAD Subscription ID.")
 			)
 
 		current = (settings.business_id or "").strip()
@@ -241,9 +243,9 @@ def issue_connector_token(business_id: str | None = None):
 			return _token_refusal(
 				"BUSINESS_MISMATCH",
 				_(
-					"This ERPNext is already linked to another SigzenLEAD business ({0}), not {1}."
-					" An ERPNext System Manager must change Business ID in Connector Settings"
-					" before it can be connected to this business."
+					"This ERPNext is already linked to another SigzenLEAD subscription ({0}), not {1}."
+					" An ERPNext System Manager must change Subscription ID in Connector Settings"
+					" before it can be connected to this subscription."
 				).format(current, claimed),
 			)
 		settings.business_id = claimed

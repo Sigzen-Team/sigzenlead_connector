@@ -139,7 +139,7 @@ class TestGenerateTokenNeedsBusinessId(SettingsTestCase):
 				connector_settings.generate_connector_token()
 
 		self.assertNotIsInstance(caught.exception, frappe.MandatoryError)
-		self.assertIn("Set the Business ID first", str(caught.exception))
+		self.assertIn("Set the Subscription ID first", str(caught.exception))
 		# Nothing was minted.
 		self.assertFalse(frappe.db.get_single_value(SETTINGS, "token_hash"))
 

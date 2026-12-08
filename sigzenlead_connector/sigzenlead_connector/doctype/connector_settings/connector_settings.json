@@ -42,15 +42,15 @@
    "label": "Identity"
   },
   {
-   "description": "The business this ERP site belongs to. Only a System Manager can change it; saving a new value re-stamps every lead and link that carries the old one.",
+   "description": "The SigzenLEAD subscription this ERP site belongs to: SUB-00001 for new subscriptions, ORG-00001 for older ones. Only a System Manager can change it; saving a new value re-stamps every lead and link that carries the old one.",
    "fieldname": "business_id",
    "fieldtype": "Data",
-   "label": "Business ID",
+   "label": "Subscription ID",
    "reqd": 1,
    "unique": 0
   },
   {
-   "description": "For your own reference: the address of the central site this ERP is paired with. Nothing reads it; pairing is decided by the Business ID and the connector token.",
+   "description": "For your own reference: the address of the central site this ERP is paired with. Nothing reads it; pairing is decided by the Subscription ID and the connector token.",
    "fieldname": "central_site",
    "fieldtype": "Data",
    "label": "Central Site (note)"
@@ -80,7 +80,7 @@
    "default": "1",
    "fieldname": "reject_business_mismatch",
    "fieldtype": "Check",
-   "label": "Reject Business Mismatch"
+   "label": "Reject Subscription Mismatch"
   },
   {
    "fieldname": "column_break_security",
@@ -204,7 +204,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-10-16 12:00:00.000000",
+ "modified": "2026-12-04 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "SigzenLead Connector",
  "name": "Connector Settings",

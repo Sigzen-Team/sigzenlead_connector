@@ -18,6 +18,37 @@ breaking change for every central site in the field and gets its own major relea
 
 ---
 
+## Unreleased: "Subscription" instead of "Business" in what customers read
+
+Central now calls the customer account a **SigzenLEAD Subscription** (IDs `SUB-00001` for new
+subscriptions; existing ones keep `ORG-00001`). One customer can hold several subscriptions, each
+with its own teams; this app still pairs one ERPNext site with one subscription. This release
+changes wording only. (An earlier, unreleased step on this branch said "Subscriber"; it never
+reached a customer.)
+
+### Changed
+
+- **Labels.** "Business ID" reads **Subscription ID** on Connector Settings, Connector Lead Link,
+  Connector Source Link and the `custom_business_id` Custom Field on Lead and Lead / UTM Source;
+  "Reject Business Mismatch" reads **Reject Subscription Mismatch**. `bench migrate` updates
+  installed sites (DocType `modified` bumped to 2026-12-04).
+- **Messages and help text** that named "business" for the SigzenLEAD account now say
+  "subscription": the Connector Settings description, the Generate Connector Token prompt and
+  error (example `SUB-00001`, older IDs `ORG-00001`), the change-ID confirmation and result, the
+  onboarding refusal ("This ERPNext is already linked to another SigzenLEAD subscription ..."),
+  the tenancy, push and duplicate-lead refusals, and the README / reference / upgrade docs.
+- Guard test `tests/test_subscription_wording.py` (was `test_subscriber_wording.py`).
+
+### Not changed
+
+- Fieldnames (`business_id`, `custom_business_id`, `reject_business_mismatch`), the
+  `vc-connector/1` envelope keys, error codes (`BUSINESS_MISMATCH` and the rest), method names
+  and URLs. Central and installed sites depend on them.
+- The ID check still accepts any short identifier, so `ORG-00103` and `SUB-00190` both work.
+- Teams do not reach this app: central decides which teams' leads are pushed to a site; the
+  envelope carries no team.
+- "Business card" and other ordinary uses of the word.
+
 ## Unreleased: removed legacy app names
 
 The repository now holds exactly one Frappe app, `sigzenlead_connector`. `bench get-app` reads
