@@ -101,8 +101,8 @@ and role names, from `before_migrate`).
 
 ## What does not change
 
-- **The pairing.** Business ID, connector token and the integration user's API key stay as
-  they are. Nothing has to be entered again on either side.
+- **The pairing.** Subscription ID (labelled Business ID before 2026-12), connector token and the
+  integration user's API key stay as they are. Nothing has to be entered again on either side.
 - **The wire protocol.** `vc-connector/1`, the `X-VC-Connector-Token` header and the field names.
 - **Your records.** Leads, Contacts, Addresses, link rows and the log are untouched. DocType
   names (Connector Settings, Connector Log, ...) and the Connector Integration role stay.

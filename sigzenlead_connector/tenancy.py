@@ -109,7 +109,7 @@ def stamp_and_validate_business(doc, fieldname="business_id"):
 		return
 
 	frappe.throw(
-		_("This {0} belongs to business {1}, but this site is configured for business {2}.").format(
+		_("This {0} belongs to subscription {1}, but this site is configured for subscription {2}.").format(
 			doc.doctype, stamped, site_business_id
 		),
 		frappe.PermissionError,
