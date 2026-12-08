@@ -22,7 +22,7 @@
  ],
  "fields": [
   {
-   "description": "Identity of this record on the central SigzenLEAD site. One central record maps to exactly one Lead. NULL while the row is a placeholder written by the legacy field migration for a Lead that has a Subscriber ID but has never been pushed under protocol 1; the first push adopts the row and fills this in. UNIQUE ignores NULLs, so any number of placeholders can coexist -- but only one per Lead.",
+   "description": "Identity of this record on the central SigzenLEAD site. One central record maps to exactly one Lead. NULL while the row is a placeholder written by the legacy field migration for a Lead that has a Subscription ID but has never been pushed under protocol 1; the first push adopts the row and fills this in. UNIQUE ignores NULLs, so any number of placeholders can coexist -- but only one per Lead.",
    "fieldname": "vc_uuid",
    "fieldtype": "Data",
    "in_list_view": 1,
@@ -44,7 +44,7 @@
    "fieldtype": "Data",
    "in_list_view": 1,
    "in_standard_filter": 1,
-   "label": "Subscriber ID",
+   "label": "Subscription ID",
    "search_index": 1
   },
   {
@@ -100,7 +100,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-03 12:00:00.000000",
+ "modified": "2026-12-04 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "SigzenLead Connector",
  "name": "Connector Lead Link",

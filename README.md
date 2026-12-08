@@ -24,8 +24,8 @@ Sigzen Technologies. It has two parts:
 - **The mobile app** (Android and iOS). Your sales team photographs a business card, and AI
   reads the name, company, job title, phones, emails, website and address from it. The lead
   is tagged with the expo, event or campaign where the card was collected.
-- **The SigzenLEAD website** ([sigzenlead.com](https://sigzenlead.com)). The business owner
-  manages the team, the plan, the lead sources and the connection to ERPNext. Every scanned
+- **The SigzenLEAD website** ([sigzenlead.com](https://sigzenlead.com)). The subscription owner
+  manages the teams, the plan, the lead sources and the connection to ERPNext. Every scanned
   lead is kept here too.
 
 SigzenLEAD is a hosted service. It is **not** installed on your ERPNext site, and it works
@@ -98,7 +98,7 @@ once.
 - Frappe Framework **version 15 or 16**
 - ERPNext **version 15 or 16**, the same major as Frappe (required; the app refuses to
   install without it)
-- A **SigzenLEAD** subscriber account on a plan that includes the ERPNext connection
+- A **SigzenLEAD** subscription on a plan that includes the ERPNext connection
 - An **Address Template** on the site (*Setup > Printing and Branding > Address Template*).
   ERPNext cannot save any Address without one, and a site created without the setup wizard
   has none.
@@ -145,12 +145,12 @@ want SigzenLEAD to finish steps 3 and 4 for you (see below).
 
 Open **Connector Settings** from the workspace.
 
-- **Subscriber ID**: your SigzenLEAD Subscriber ID, for example `SUB-00001` (subscribers who
-  joined before December 2026 keep their older ID, which looks like `ORG-00001`; both work).
+- **Subscription ID**: your SigzenLEAD Subscription ID, for example `SUB-00001` (subscriptions
+  created before December 2026 keep their older ID, which looks like `ORG-00001`; both work).
   It is filled in automatically when you connect from SigzenLEAD (step 4) with a System
   Manager user; otherwise set it here and check it before saving. Only a System Manager can
   change it later; the form shows how many linked leads will move before it saves. If this
-  ERPNext is already linked to a different subscriber, connecting refuses with
+  ERPNext is already linked to a different subscription, connecting refuses with
   `BUSINESS_MISMATCH` instead of changing it.
 - **Enabled**: tick it.
 
@@ -161,12 +161,12 @@ once. Copy it. Only a hash of it is stored on your site.
 
 ### 4. Connect from SigzenLEAD
 
-The business owner or manager signs in to SigzenLEAD, either on the website
+The subscription owner or a manager signs in to SigzenLEAD, either on the website
 (**Dashboard > Connectors**) or in the mobile app (**Profile > ERPNext Settings**), enters your
 site address, the integration user and its password, then saves and clicks **Test Connection**.
 
 If the integration user is a System Manager, SigzenLEAD creates the API key and the connector
-token, and fills in the Subscriber ID, by itself during this step. Otherwise, generate an API key for the user
+token, and fills in the Subscription ID, by itself during this step. Otherwise, generate an API key for the user
 (*User > API Access > Generate Keys*) and give the key, the secret and the token from step 3
 to your SigzenLEAD administrator.
 
@@ -193,7 +193,7 @@ No standard ERPNext field is hidden, renamed or made read-only.
 | Leads do not arrive | Open **Connector Log**; the newest row says why the delivery was refused. |
 | `SETUP_REQUIRED` | Create an Address Template (see Requirements). Nothing was lost; the lead is retried. |
 | `TOKEN_INVALID` | The token in SigzenLEAD does not match. Generate a new one and enter it again. |
-| `BUSINESS_MISMATCH` | The Subscriber ID in the settings is not the one the leads are sent for. |
+| `BUSINESS_MISMATCH` | The Subscription ID in the settings is not the one the leads are sent for. |
 | `REMOTE_PERMISSION` | The integration user is missing one of the two roles in step 1. |
 | `CONNECTOR_DISABLED` | Tick **Enabled** in the settings. |
 

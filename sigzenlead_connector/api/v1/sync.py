@@ -446,20 +446,20 @@ def _check_business(settings, claimed):
 
 	if not claimed:
 		raise ConnectorError(
-			"VALIDATION_FAILED", _("business_id (Subscriber ID) is required."), field="business_id"
+			"VALIDATION_FAILED", _("business_id (Subscription ID) is required."), field="business_id"
 		)
 
 	if not site_business:
 		raise ConnectorError(
 			"CONNECTOR_DISABLED",
-			_("This site has no subscriber configured. Set Subscriber ID in Connector Settings first."),
+			_("This site has no subscription configured. Set Subscription ID in Connector Settings first."),
 			field="business_id",
 		)
 
 	if claimed != site_business:
 		raise ConnectorError(
 			"BUSINESS_MISMATCH",
-			_("This payload is for subscriber {0}, but this site belongs to subscriber {1}.").format(
+			_("This payload is for subscription {0}, but this site belongs to subscription {1}.").format(
 				claimed, site_business
 			),
 			field="business_id",
@@ -1307,7 +1307,7 @@ def _assert_adoptable(lead, graph):
 		raise ConnectorError(
 			"BUSINESS_MISMATCH",
 			_(
-				"Lead {0} is stamped for subscriber {1}, not {2}, so it cannot be adopted. Nothing was written."
+				"Lead {0} is stamped for subscription {1}, not {2}, so it cannot be adopted. Nothing was written."
 			).format(lead.name, stamped, graph["business_id"]),
 			field="legacy_remote_name",
 		)

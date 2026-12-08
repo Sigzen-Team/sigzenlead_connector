@@ -28,7 +28,7 @@ class ConnectorSettings(Document):
 
 		if "System Manager" not in frappe.get_roles():
 			frappe.throw(
-				_("Only a System Manager can change the Subscriber ID (currently {0}).").format(previous),
+				_("Only a System Manager can change the Subscription ID (currently {0}).").format(previous),
 				frappe.PermissionError,
 			)
 
@@ -43,8 +43,8 @@ class ConnectorSettings(Document):
 		frappe.clear_cache()
 		frappe.msgprint(
 			_(
-				"Subscriber ID changed from {0} to {1}. Re-stamped {2} lead link(s), {3} source link(s)"
-				" and {4} lead(s). On the central site, make sure the ERPNext Connector of subscriber {1}"
+				"Subscription ID changed from {0} to {1}. Re-stamped {2} lead link(s), {3} source link(s)"
+				" and {4} lead(s). On the central site, make sure the ERPNext Connector of subscription {1}"
 				" points to this site and holds this site's connector token."
 			).format(
 				previous,
@@ -53,7 +53,7 @@ class ConnectorSettings(Document):
 				counts["source_links"],
 				counts["leads"],
 			),
-			title=_("Subscriber ID Changed"),
+			title=_("Subscription ID Changed"),
 			indicator="green",
 		)
 
@@ -137,15 +137,15 @@ def generate_connector_token():
 
 	settings = frappe.get_single("Connector Settings")
 	if not (settings.business_id or "").strip():
-		# Subscriber ID (business_id) is mandatory, so the save below would fail with a bare MandatoryError
+		# Subscription ID (business_id) is mandatory, so the save below would fail with a bare MandatoryError
 		# ("[Connector Settings, Connector Settings]: business_id"). Say what to do instead.
 		frappe.throw(
 			_(
-				"Set the Subscriber ID first: enter the SigzenLEAD Subscriber ID this site belongs"
-				" to (for example SUB-00001; older subscribers have IDs like ORG-00001), save,"
+				"Set the Subscription ID first: enter the SigzenLEAD Subscription ID this site belongs"
+				" to (for example SUB-00001; older subscriptions have IDs like ORG-00001), save,"
 				" then generate the connector token."
 			),
-			title=_("Subscriber ID Required"),
+			title=_("Subscription ID Required"),
 		)
 
 	token = secrets.token_urlsafe(32)
@@ -193,7 +193,7 @@ def repair_business_id(business_id: str, confirm_relink: int | str = 0):
 
 	business_id = (business_id or "").strip()
 	if not business_id:
-		frappe.throw(_("A Subscriber ID (business_id) is required."))
+		frappe.throw(_("A Subscription ID (business_id) is required."))
 
 	settings = frappe.get_single(SETTINGS_DOCTYPE_NAME)
 	current = (settings.business_id or "").strip()
@@ -204,7 +204,7 @@ def repair_business_id(business_id: str, confirm_relink: int | str = 0):
 	if mismatched and not int(confirm_relink or 0):
 		frappe.throw(
 			_(
-				"{0} Connector Lead Link row(s) carry a different Subscriber ID. Re-stamping them moves "
+				"{0} Connector Lead Link row(s) carry a different Subscription ID. Re-stamping them moves "
 				"records between tenants, so pass confirm_relink=1 to proceed."
 			).format(mismatched)
 		)

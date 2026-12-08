@@ -177,7 +177,7 @@ class CustomLead(Lead):
 			return
 
 		frappe.throw(
-			_("This Lead belongs to subscriber {0}, but this site is configured for subscriber {1}.").format(
+			_("This Lead belongs to subscription {0}, but this site is configured for subscription {1}.").format(
 				self.get("custom_business_id"), get_business_id()
 			),
 			frappe.PermissionError,
@@ -234,26 +234,26 @@ def _duplicate_message(duplicate):
 	if duplicate["type"] == "email":
 		if lead_has_contact_tables():
 			return _(
-				"A lead with Email ID {0} already exists for this subscriber: {1}."
+				"A lead with Email ID {0} already exists for this subscription: {1}."
 				" If that lead no longer uses this address, remove it from its Email IDs"
 				" table first."
 			).format(duplicate["value"], duplicate["lead"])
 
 		return _(
-			"A lead with Email ID {0} already exists for this subscriber: {1}."
+			"A lead with Email ID {0} already exists for this subscription: {1}."
 			" If that lead no longer uses this address, clear it from that lead's Email ID"
 			" field and from the Contact linked to it first."
 		).format(duplicate["value"], duplicate["lead"])
 
 	if lead_has_contact_tables():
 		return _(
-			"A lead with Mobile No {0} already exists for this subscriber: {1}."
+			"A lead with Mobile No {0} already exists for this subscription: {1}."
 			" If that lead no longer uses this number, remove it from its Mobile Numbers"
 			" table first."
 		).format(duplicate["value"], duplicate["lead"])
 
 	return _(
-		"A lead with Mobile No {0} already exists for this subscriber: {1}."
+		"A lead with Mobile No {0} already exists for this subscription: {1}."
 		" If that lead no longer uses this number, clear it from that lead's Mobile No field"
 		" and from the Contact linked to it first."
 	).format(duplicate["value"], duplicate["lead"])
